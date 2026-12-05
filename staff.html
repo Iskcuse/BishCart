@@ -29,6 +29,8 @@
   .lampbig.Y{background:var(--yellow);box-shadow:0 0 14px var(--yellow)}
   .lampbig.G{background:var(--green);box-shadow:0 0 14px var(--green)}
   .lampbig.R{background:var(--red);box-shadow:0 0 14px var(--red)}
+  .lampbig.A{background:var(--red);box-shadow:0 0 14px var(--red);animation:blink .5s steps(2) infinite}
+  .verdict.A{background:#450a0a;border:2px solid var(--red)}
   h4{margin:6px 0 0;color:var(--muted);font-weight:600}
 </style>
 </head>
@@ -58,6 +60,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="js/config.js"></script>
+<script src="js/core.js"></script>
 <script src="js/keys.js"></script>
 <script src="data/products.js"></script>
 <script src="js/common.js"></script>
@@ -67,7 +70,8 @@
   const cloud = new SC.Cloud();
   $("#cloudDot").className = "dot " + (cloud.mode === "firebase" ? "on" : "");
   $("#cloudText").textContent = cloud.mode === "firebase" ? "Связь с тележками" : "Локально";
-  const T = { O: "Покупка идёт", Y: "Нужна проверка", G: "Оплачено", R: "Нужен сотрудник" };
+  const T = { O: "Покупка идёт", Y: "Нужна проверка", G: "Оплачено", R: "Нужен сотрудник", A: "ТРЕВОГА" };
+  const ZONE = { store: "в магазине", parking: "на парковке", outside: "за территорией" };
 
   function toast(text, kind = "", ms = 2500) {
     const t = document.createElement("div"); t.className = "toast " + kind; t.innerHTML = text;
@@ -97,14 +101,19 @@
   }
 
   function showVerdict(r) {
-    const st = r.pay !== "paid" ? "R" : r.a18 || r.ai ? "Y" : "G";
+    // статус считает сама тележка (риск-скор ИИ); для старых чеков — по-старому
+    const st = r.pay !== "paid" || r.due > 0 ? "R" : r.st && r.st !== "O" ? r.st : r.a18 || r.ai ? "Y" : "G";
     SC.beep(st === "G" ? "pay" : st === "Y" ? "warn" : "bad");
-    const icon = { G: "✅", Y: "🟡", R: "⛔" }[st];
-    const head = { G: "Оплачено — пропустить", Y: "Оплачено — нужна проверка", R: "НЕ оплачено" }[st];
+    const icon = { G: "✅", Y: "🟡", R: "⛔", A: "🚨" }[st];
+    const head = { G: "Оплачено — пропустить", Y: "Оплачено — нужна проверка", R: "НЕ оплачено", A: "Тревога на тележке" }[st];
     const notes = [];
     if (r.a18) notes.push("🔞 Есть товар 18+ — проверьте документ");
     if (r.a18c) notes.push("🔞 Возраст уже подтверждён");
     if (r.ai) notes.push(`🧠 ИИ заметил изменение корзины без скана (${r.ai}) — быстро сверьте товары`);
+    (r.rs || []).forEach((c) => { if (c !== "openAlert") notes.push("🧠 " + (SC.core.RISK_TEXT[c] || c)); });
+    if (r.rk) notes.push(`Риск-скор ИИ: ${r.rk}`);
+    if (r.au) notes.push("🎲 Выборочная проверка — покупатель ни в чём не подозревается");
+    if (r.due > 0) notes.push(`💳 Не доплачено: ${SC.fmt(r.due)}`);
     const time = new Date(r.ts).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
     $("#verdict").className = "verdict show " + st;
     $("#verdict").innerHTML = `
@@ -114,9 +123,16 @@
       <ul>${r.i.map(([n, q, s, a]) => `<li>${a ? "🔞 " : ""}${SC.esc(n)} × ${q} — ${SC.fmt(s)}</li>`).join("")}</ul>
       <div class="btns">
         ${r.a18 ? `<button class="b green" data-cmd="confirm18" data-cart="${SC.esc(r.c)}">🔞 Возраст подтверждён</button>` : ""}
-        ${r.ai ? `<button class="b green" data-cmd="clearAI" data-cart="${SC.esc(r.c)}">🧠 Корзина проверена</button>` : ""}
+        ${r.ai || (r.rs && r.rs.length) || r.au ? `<button class="b green" data-cmd="clearAI" data-cart="${SC.esc(r.c)}">🧠 Корзина проверена</button>` : ""}
       </div>
       ${(r.a18 || r.ai) && cloud.mode !== "firebase" ? '<div class="muted" style="font-size:12px;margin-top:6px">Без облака подтвердите на самой тележке: «Сотрудник» → PIN.</div>' : ""}`;
+    // сверка QR-чека с данными самой тележки (с Firebase): чек с чужого телефона не пройдёт
+    const live = carts[r.c];
+    if (live && (live.session !== r.s || (live.payment === "paid") !== (r.pay === "paid"))) {
+      $("#verdict").className = "verdict show R";
+      $("#verdict").insertAdjacentHTML("afterbegin", '<div class="banner R">⛔ QR-чек не совпадает с данными тележки №' + SC.esc(r.c) + ' — это старый или чужой чек. Проверьте лампу на тележке.</div>');
+      SC.beep("bad");
+    }
     $("#verdict").scrollIntoView({ behavior: "smooth" });
   }
 
@@ -136,16 +152,19 @@
     renderCarts();
   });
   function renderCarts() {
-    const list = Object.values(carts).filter((c) => c && Date.now() - c.updated < 3 * 3600e3).sort((a, b) => ({ R: 0, Y: 1, G: 2, O: 3 }[a.status] - { R: 0, Y: 1, G: 2, O: 3 }[b.status]));
+    const ORD = { A: -1, R: 0, Y: 1, G: 2, O: 3 };
+    const list = Object.values(carts).filter((c) => c && Date.now() - c.updated < 3 * 3600e3).sort((a, b) => ORD[a.status] - ORD[b.status]);
     if (!list.length) return;
     $("#carts").innerHTML = list.map((c) => `
       <div class="cartrow">
         <div class="lampbig ${c.status}"></div>
         <div><div class="n">№${SC.esc(c.cartId)} <span class="muted" style="font-size:14px;font-weight:500">${T[c.status]}</span></div>
-          <div class="muted" style="font-size:13px">${c.count} тов. · ${SC.fmt(c.total)}${c.age18Pending ? " · 🔞 18+" : ""}${c.aiOpen ? " · 🧠 сигнал ИИ" : ""}${c.payment === "pending" ? " · оплачивает…" : ""}</div></div>
+          <div class="muted" style="font-size:13px">${c.count} тов. · ${SC.fmt(c.total)}${c.age18Pending ? " · 🔞 18+" : ""}${c.aiOpen ? " · 🧠 сигнал ИИ" : ""}${c.payment === "pending" ? " · оплачивает…" : ""}${c.risk ? " · риск " + c.risk : ""}${c.audit ? " · 🎲 выборочная" : ""}${c.zone && c.zone !== "store" ? " · 📍 " + ZONE[c.zone] : ""}${c.tamper ? " · 🔧 вскрытие" : ""}</div>
+          ${c.reasons && c.reasons.length ? `<div class="muted" style="font-size:12px">${c.reasons.map(SC.esc).join(" · ")}</div>` : ""}</div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
           ${c.age18Pending ? `<button class="b small green" data-cmd="confirm18" data-cart="${SC.esc(c.cartId)}">🔞 OK</button>` : ""}
-          ${c.aiOpen ? `<button class="b small green" data-cmd="clearAI" data-cart="${SC.esc(c.cartId)}">🧠 OK</button>` : ""}
+          ${c.alarm ? `<button class="b small red" data-cmd="clearAlarm" data-cart="${SC.esc(c.cartId)}">🚨 Снять</button>` : ""}
+          ${c.aiOpen || c.risk || c.audit ? `<button class="b small green" data-cmd="clearAI" data-cart="${SC.esc(c.cartId)}">🧠 OK</button>` : ""}
           ${c.payment === "failed" ? `<button class="b small primary" data-cmd="markPaid" data-cart="${SC.esc(c.cartId)}">💵 Оплачено</button>` : ""}
           ${c.payment === "paid" ? `<button class="b small" data-cmd="reset" data-cart="${SC.esc(c.cartId)}">🔄 Сброс</button>` : ""}
         </div>

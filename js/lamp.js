@@ -1,11 +1,14 @@
 // Физическая лампа статуса на ESP32 по Bluetooth (Web Bluetooth, Chrome на Android).
-// Команды: "O" — выкл, "Y" — жёлтый, "G" — зелёный, "R" — красный, "S" — короткая вспышка при скане.
+// Команды: "O" — выкл, "Y" — жёлтый, "G" — зелёный, "R" — красный, "A" — тревога (мигание + сирена),
+//          "S" — короткая вспышка при скане.
+// Насадка → телефон (уведомления): "T" — крепление вскрыто, "t" — крепление закрыто.
 (function () {
   const SC = (window.SC = window.SC || {});
   SC.Lamp = class {
     constructor(onChange) {
       this.onChange = onChange || (() => {});
       this.char = null; this.device = null; this.state = "O"; this.queue = Promise.resolve();
+      this.onNotify = () => {};
     }
     get supported() { return !!navigator.bluetooth; }
     get connected() { return !!(this.device && this.device.gatt.connected && this.char); }
@@ -23,6 +26,15 @@
       const server = await this.device.gatt.connect();
       const svc = await server.getPrimaryService(cfg.service);
       this.char = await svc.getCharacteristic(cfg.characteristic);
+      // старые прошивки без датчика вскрытия просто не имеют этой характеристики
+      try {
+        const tx = await svc.getCharacteristic(cfg.notify || "6e400003-b5a3-f393-e0a9-e50e24dcca9e");
+        tx.addEventListener("characteristicvaluechanged", (e) => {
+          const s = new TextDecoder().decode(e.target.value);
+          for (const c of s) this.onNotify(c);
+        });
+        await tx.startNotifications();
+      } catch (e) {}
       this.onChange(true);
       await this.send(this.state, true);
     }

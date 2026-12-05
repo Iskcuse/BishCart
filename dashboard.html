@@ -9,7 +9,7 @@
   html,body{overflow:auto;user-select:auto}
   .wrap{padding:18px 22px;display:flex;flex-direction:column;gap:14px;max-width:1500px;margin:0 auto}
   .top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-  .kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
   .kpi{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
   .kpi .l{color:var(--muted);font-size:13px}
   .kpi .v{font-size:30px;font-weight:800;letter-spacing:-.5px;margin-top:4px}
@@ -26,6 +26,7 @@
   .lampbig.Y{background:var(--yellow);box-shadow:0 0 10px var(--yellow)}
   .lampbig.G{background:var(--green);box-shadow:0 0 10px var(--green)}
   .lampbig.R{background:var(--red);box-shadow:0 0 10px var(--red)}
+  .lampbig.A{background:var(--red);box-shadow:0 0 10px var(--red);animation:blink .5s steps(2) infinite}
   .bars .bar{display:grid;grid-template-columns:minmax(150px,42%) 1fr 32px;gap:8px;align-items:center;font-size:13px;margin:6px 0}
   .bars .track{height:12px;background:var(--panel2);border-radius:6px;overflow:hidden}
   .bars .fill{height:100%;background:var(--teal);border-radius:6px;transition:width .4s}
@@ -50,10 +51,12 @@
   <div class="kpis">
     <div class="kpi"><div class="l">Тележек в зале</div><div class="v" id="kActive">0</div><div class="s" id="kActiveS">с покупками</div></div>
     <div class="kpi"><div class="l">Выручка через тележки</div><div class="v" id="kRev">0</div><div class="s" id="kRevS">0 покупок</div></div>
-    <div class="kpi"><div class="l">Средний чек</div><div class="v" id="kAvg">0</div><div class="s">без кассы и очереди</div></div>
+    <div class="kpi"><div class="l">Тревоги тележек</div><div class="v" id="kAlarm">0</div><div class="s" id="kAlarmS">геозона · вскрытие</div></div>
     <div class="kpi"><div class="l">Конверсия рекламы</div><div class="v" id="kCR">0%</div><div class="s" id="kCRS">показ → покупка</div></div>
     <div class="kpi"><div class="l">Доход от брендов</div><div class="v" id="kAdRev">0</div><div class="s" id="kAdRevS">оценка по тарифу</div></div>
     <div class="kpi"><div class="l">Сигналы защиты</div><div class="v" id="kAI">0</div><div class="s" id="kAIS">ИИ · подделки QR</div></div>
+    <div class="kpi"><div class="l">Вышли без сотрудника</div><div class="v" id="kFree">—</div><div class="s" id="kFreeS">зелёная лампа сразу после оплаты</div></div>
+    <div class="kpi"><div class="l">Чек исправлен без сотрудника</div><div class="v" id="kFix">0</div><div class="s" id="kFixS">ИИ подтвердил удаление</div></div>
   </div>
 
   <div class="grid">
@@ -73,7 +76,12 @@
       <h3><span>Топ товаров</span><span>сканы</span></h3>
       <div class="bars" id="top"></div>
     </div>
-    <div class="box" style="grid-column:span 2">
+    <div class="box">
+      <h3><span>Что возвращают на полку</span><span>передумали</span></h3>
+      <div class="bars" id="back"></div>
+      <div class="muted" style="font-size:12px;margin-top:8px">Касса этого не видит: товар, который взяли и вернули, — сигнал о цене для бренда.</div>
+    </div>
+    <div class="box">
       <h3><span>Лента событий</span><span id="evN"></span></h3>
       <div class="feed" id="feed"></div>
     </div>
@@ -84,6 +92,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="js/config.js"></script>
+<script src="js/core.js"></script>
 <script src="data/products.js"></script>
 <script src="data/ads.js"></script>
 <script src="js/common.js"></script>
@@ -97,7 +106,8 @@
   $("#cloudDot").className = "dot " + (cloud.mode === "firebase" ? "on" : "");
   $("#cloudText").textContent = cloud.mode === "firebase" ? "Firebase: онлайн" : "Локально (без облака)";
 
-  const T = { O: "Покупка идёт", Y: "Нужна проверка", G: "Оплачено", R: "Нужен сотрудник" };
+  const T = { O: "Покупка идёт", Y: "Нужна проверка", G: "Оплачено", R: "Нужен сотрудник", A: "ТРЕВОГА" };
+  const ZONE = { store: "в магазине", parking: "на парковке", outside: "за территорией" };
   const adById = Object.fromEntries((window.SC_ADS || []).map((a) => [a.id, a]));
   let carts = {}, events = [];
 
@@ -116,8 +126,7 @@
     const pays = events.filter((e) => e.type === "payment_ok");
     const rev = pays.reduce((s, e) => s + (e.total || 0), 0);
     $("#kRev").textContent = SC.fmt(rev);
-    $("#kRevS").textContent = pays.length + " покупок";
-    $("#kAvg").textContent = pays.length ? SC.fmt(rev / pays.length) : "—";
+    $("#kRevS").textContent = pays.length + " покупок" + (pays.length ? " · средний чек " + SC.fmt(rev / pays.length) : "") + " · без кассы";
 
     // реклама
     const shows = {}, sales = {}, disc = {};
@@ -140,6 +149,15 @@
     const ai = events.filter((e) => e.type === "ai_alert").length, fake = events.filter((e) => e.type === "fake_qr").length;
     $("#kAI").textContent = ai + fake;
     $("#kAIS").textContent = `ИИ: ${ai} · поддельных QR: ${fake}`;
+    const lamped = pays.filter((e) => e.lamp && !e.cash);
+    $("#kFree").textContent = lamped.length ? Math.round((lamped.filter((e) => e.lamp === "G").length / lamped.length) * 100) + "%" : "—";
+    $("#kFreeS").textContent = `${lamped.filter((e) => e.lamp === "G").length} из ${lamped.length} оплат — зелёная лампа сразу`;
+    const fixes = events.filter((e) => e.type === "removal_verified" || (e.type === "remove" && (e.verify === "never-placed" || e.verify === "ai-unplaced"))).length;
+    $("#kFix").textContent = fixes;
+    $("#kFixS").textContent = `${events.filter((e) => e.type === "removal_unverified").length} без подтверждения → в риск-скор`;
+    const alarms = events.filter((e) => e.type === "geo_alarm" || e.type === "tamper");
+    $("#kAlarm").textContent = alarms.length;
+    $("#kAlarmS").textContent = `геозона: ${alarms.filter((e) => e.type === "geo_alarm").length} · вскрытие: ${alarms.filter((e) => e.type === "tamper").length}`;
 
     // тележки
     $("#cartsN").textContent = list.length + " всего";
@@ -149,6 +167,11 @@
       if (c.aiOpen) notes.push("🧠 ИИ");
       if (c.saved) notes.push("🏷️ −" + SC.fmt(c.saved));
       if (c.payment === "pending") notes.push("💳 оплачивает");
+      if (c.risk) notes.push("⚖️ риск " + c.risk);
+      if (c.audit) notes.push("🎲 выборочная");
+      if (c.zone && c.zone !== "store") notes.push("📍 " + ZONE[c.zone]);
+      if (c.tamper) notes.push("🔧 вскрытие");
+      if (c.due && c.paidSum) notes.push("➕ доплатить " + SC.fmt(c.due));
       return `<tr><td><span class="lampbig ${c.status}"></span></td><td>№${SC.esc(c.cartId)}${c.sim ? '<span class="sim">симуляция</span>' : ""}</td><td>${T[c.status]}</td><td class="r">${c.count}</td><td class="r">${SC.fmt(c.total)}</td><td>${notes.join(" ")}</td></tr>`;
     }).join("") || '<tr><td colspan="6" class="muted">Откройте терминал тележки или нажмите «Демо-поток покупателей»</td></tr>';
 
@@ -156,6 +179,11 @@
     const cnt = {};
     events.filter((e) => e.type === "scan").forEach((e) => (cnt[e.product] = (cnt[e.product] || 0) + 1));
     bars("#top", Object.entries(cnt).map(([id, n]) => [nameOf(id), n]));
+
+    // что возвращают на полку (удалили из чека)
+    const back = {};
+    events.filter((e) => e.type === "remove").forEach((e) => (back[e.product] = (back[e.product] || 0) + 1));
+    bars("#back", Object.entries(back).map(([id, n]) => [nameOf(id), n]));
 
     // что берут вместе (по покупкам-сессиям)
     const bySession = {};
@@ -183,7 +211,6 @@
     const c = `<b>№${SC.esc(e.cartId)}</b>`;
     switch (e.type) {
       case "scan": return `${c} пробил ${SC.esc(e.name)} — ${SC.fmt(e.price)}${e.age18 ? " 🔞" : ""}`;
-      case "remove": return `${c} убрал ${SC.esc(nameOf(e.product))}`;
       case "ad_shown": return `${c} 📺 показана акция «${SC.esc(e.brand)}»`;
       case "ad_conversion": return `${c} 🎯 купил по рекламе «${SC.esc(e.brand)}» (скидка ${SC.fmt(e.discountSum)})`;
       case "ai_alert": return `${c} 🧠 <span style="color:var(--yellow)">ИИ: изменение корзины без скана${e.label ? " (" + SC.esc(e.label) + ")" : ""}${e.afterPay ? " после оплаты!" : ""}</span>`;
@@ -194,6 +221,17 @@
       case "payment_fail": return `${c} ❌ <span style="color:var(--red)">оплата не прошла</span>`;
       case "age_confirm": return `${c} 🔞 возраст подтверждён`;
       case "reset": return `${c} 🔄 тележка вернулась в ряд`;
+      case "remove": return `${c} ↩ убрал ${SC.esc(nameOf(e.product))}${e.verify === "never-placed" ? " (ещё не клал в корзину)" : e.verify === "ai-unplaced" ? " (по подсказке ИИ)" : ""}`;
+      case "removal_verified": return `${c} 🧠 ✓ ИИ подтвердил: товар вынут — сотрудник не нужен`;
+      case "removal_unverified": return `${c} 🧠 <span style="color:var(--yellow)">удаление из чека без подтверждения камерой</span>`;
+      case "ai_mismatch": return `${c} 🧠 <span style="color:var(--yellow)">пробит ${SC.esc(nameOf(e.product))}, а камера видит «${SC.esc(SC.ruLabel ? SC.ruLabel(e.seen) : e.seen)}»</span>`;
+      case "fill_mismatch": return `${c} 🧠 <span style="color:var(--yellow)">сверка: в корзине ≈${Math.round(e.observed * 100)}% дна, по чеку ≈${Math.round(e.expected * 100)}%</span>`;
+      case "not_empty": return `${c} 🧠 новая покупка, а корзина не пуста`;
+      case "geo_alarm": return `${c} 🚨 <span style="color:var(--red)">${SC.esc(e.reason || "выезд за геозону")}</span>${e.pos ? ` <a href="https://maps.google.com/?q=${e.pos.lat},${e.pos.lng}" target="_blank" style="color:var(--teal)">на карте</a>` : ""}`;
+      case "tamper": return `${c} 🔧 <span style="color:var(--red)">попытка снять насадку</span>`;
+      case "alarm_off": return `${c} ✅ тревога закончилась (${ZONE[e.zone] || ""})`;
+      case "alarm_cleared": return `${c} 🚨 тревогу снял сотрудник`;
+      case "refund": return `${c} ↩ возврат ${SC.fmt(e.sum)} (${SC.esc(nameOf(e.product))})`;
       default: return `${c} ${SC.esc(e.type)}`;
     }
   }
@@ -221,9 +259,16 @@
     const r = Math.random();
     if (c.items.length >= 3 && r < 0.3) {
       if (Math.random() < 0.08) { c.payment = "failed"; emit({ type: "payment_fail", cartId: id, total: tot(c), session: c.session }); }
-      else { c.payment = "paid"; c.age18 = false; c.ai = 0; emit({ type: "payment_ok", cartId: id, total: tot(c), count: c.items.length, session: c.session }); }
+      else { const lamp = c.age18 || c.ai ? "Y" : Math.random() < 0.03 ? "Y" : "G"; c.payment = "paid"; c.age18 = false; c.ai = 0; emit({ type: "payment_ok", cartId: id, total: tot(c), count: c.items.length, lamp, session: c.session }); }
     } else if (r < 0.04) {
       c.ai++; emit({ type: "ai_alert", cartId: id, label: pick(["бутылка", "пачка", null]), session: c.session });
+    } else if (r < 0.09 && c.items.length) {
+      // передумал: убрал товар из чека, ИИ подтвердил изъятие — сотрудник не нужен
+      const it = c.items.pop();
+      emit({ type: "remove", cartId: id, product: it.id, how: "qr", verify: "waiting", session: c.session });
+      emit({ type: "removal_verified", cartId: id, session: c.session });
+    } else if (r < 0.095) {
+      emit({ type: "geo_alarm", cartId: id, reason: "неоплаченная тележка вывезена на парковку", session: c.session });
     } else {
       // покупатель с некоторой вероятностью берёт рекламируемый товар
       const shownAds = Object.keys(c.shown).map((k) => adById[k]).filter((a) => !c.items.find((i) => i.id === a.promo));

@@ -12,6 +12,7 @@
 <body data-lamp="O">
 <div id="edge"></div>
 <div id="toasts"></div>
+<div id="alarm"><div>🚨 <span id="alarmTitle">Тревога</span></div><small id="alarmText"></small><small>Сотрудник уже уведомлён.</small><button class="b" id="alarmStaff">👤 Сотрудник</button></div>
 
 <div id="rotate"><div style="font-size:64px">📱↻</div>Поверните телефон горизонтально</div>
 
@@ -55,11 +56,13 @@
     <section class="receipt">
       <h2><span>Ваш чек</span><span id="count">0 товаров</span></h2>
       <div class="items" id="items"></div>
+      <div class="suggest" id="suggest"></div>
       <div class="sum">
         <div>
           <div class="lbl">Итого</div>
           <div class="tot" id="total">0 сом</div>
           <div class="save" id="save"></div>
+          <div class="fillrow" id="fillRow"></div>
         </div>
         <button class="pay" id="payBtn" disabled>Оплатить</button>
       </div>
@@ -139,11 +142,27 @@
 <!-- Удаление товара -->
 <div class="modal" id="rmModal"><div class="card" style="text-align:center">
   <h3 id="rmTitle"></h3>
-  <div class="muted">Уберите товар из корзины — ИИ это учтёт.</div>
+  <ol class="rmsteps muted">
+    <li>Достаньте товар из корзины.</li>
+    <li>Поднесите его QR к камере — он уберётся из чека.</li>
+    <li>ИИ увидит, что товар вынут, — сотрудник <b>не нужен</b>.</li>
+  </ol>
+  <div class="rmstate" id="rmState"><span class="spin"></span>Ждём QR товара…</div>
   <div class="btns" style="justify-content:center">
-    <button class="b red" id="rmYes">Убрать 1 шт.</button>
-    <button class="b" id="rmNo">Оставить</button>
+    <button class="b" id="rmYes">QR не читается — убрать так</button>
+    <button class="b" id="rmNo">Оставить в чеке</button>
   </div>
+</div></div>
+
+<!-- ИИ-сверка перед оплатой -->
+<div class="modal" id="auditModal"><div class="card" style="text-align:center;max-width:620px">
+  <h3>🧠 ИИ-сверка корзины</h3>
+  <div class="muted" id="auditText"></div>
+  <div class="btns" style="justify-content:center">
+    <button class="b primary" id="auditScan">Досканирую товары</button>
+    <button class="b" id="auditPay">Всё пробито — оплатить</button>
+  </div>
+  <div class="muted" style="font-size:12px;margin-top:8px">Если оплатить так, на выходе сотрудник быстро сверит корзину.</div>
 </div></div>
 
 <!-- Скрытая демо-панель: 3 тапа по логотипу -->
@@ -155,6 +174,13 @@
     <button class="b" data-demo="fake">🚫 Поддельный QR</button>
     <button class="b" data-demo="ai">🧠 ИИ: положили без скана</button>
     <button class="b" data-demo="rebase">📷 Перезапомнить корзину</button>
+    <button class="b" data-demo="calib">📷 Запомнить ПУСТУЮ корзину</button>
+    <button class="b" data-demo="full">🧠 Корзина полная (сверка)</button>
+    <button class="b" data-demo="unplaced">🧠 Пробил, но не положил</button>
+    <button class="b" data-demo="geoStore">📍 В магазине</button>
+    <button class="b" data-demo="geoPark">📍 Парковка</button>
+    <button class="b" data-demo="geoOut">📍 За территорией</button>
+    <button class="b" data-demo="tamper">🔧 Снимают насадку</button>
     <button class="b" data-demo="cart">🔢 Номер тележки</button>
     <button class="b" data-demo="reset">🔄 Сброс тележки</button>
     <button class="b primary" data-demo="close">Закрыть</button>
@@ -169,6 +195,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="js/config.js"></script>
+<script src="js/core.js"></script>
 <script src="js/keys.js"></script>
 <script src="data/products.js"></script>
 <script src="data/ads.js"></script>

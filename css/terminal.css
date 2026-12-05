@@ -206,3 +206,25 @@ footer{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:str
   #start button{font-size:18px;padding:12px 30px}
   .muted{font-size:12px}
 }
+
+/* ---- доработки по менторам: тревога, подсказки ИИ, риск ---- */
+.dot.A{background:var(--red);box-shadow:0 0 12px var(--red);animation:blink .5s steps(2) infinite}
+body[data-lamp="A"] #edge{animation:alarmEdge .5s steps(2) infinite}
+@keyframes alarmEdge{0%{border-color:var(--red)}50%{border-color:var(--yellow)}}
+@keyframes blink{50%{opacity:.2}}
+.banner.A{background:rgba(239,68,68,.25);border:1px solid var(--red);color:#fecaca}
+.suggest{margin:6px 10px 0;display:flex;flex-direction:column;gap:6px}
+.suggest .sg{background:rgba(56,189,248,.12);border:1px solid #38bdf8;border-radius:12px;padding:8px 10px;font-size:14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.suggest .sg span{flex:1;min-width:180px}
+.suggest .sg button{font:inherit;font-weight:700;border-radius:10px;padding:6px 10px;border:1px solid var(--line);background:var(--panel2);color:inherit;cursor:pointer}
+.suggest .sg button.go{background:#0369a1;border-color:transparent}
+.fillrow{font-size:12px;color:var(--muted);margin-top:2px}
+#alarm{position:fixed;inset:0;z-index:65;display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;text-align:center;
+  background:rgba(69,10,10,.92);font-size:clamp(20px,5vh,40px);font-weight:900;padding:20px}
+#alarm.open{display:flex;animation:alarmBg 1s steps(2) infinite}
+#alarm small{font-size:clamp(13px,2.6vh,20px);font-weight:600;opacity:.9;max-width:720px}
+@keyframes alarmBg{50%{background:rgba(120,53,15,.92)}}
+.rmsteps{text-align:left;margin:10px auto;max-width:460px;line-height:1.5}
+.rmstate{margin-top:8px;font-weight:700;color:#7dd3fc}
+.staffitems{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+@media (max-height:500px){.suggest .sg{font-size:11px;padding:5px 8px}.suggest .sg button{padding:4px 8px}}

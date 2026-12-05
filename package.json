@@ -1,0 +1,9 @@
+{
+  "name": "smartcart",
+  "private": true,
+  "description": "SmartCart — насадка самообслуживания с ИИ на обычную тележку",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "e2e": "python3 tests/e2e_test.py"
+  }
+}
