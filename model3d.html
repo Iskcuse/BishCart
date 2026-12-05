@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SmartCart — 3D-модель серийной насадки</title>
+<style>
+  html,body{margin:0;height:100%;background:#0a0f1c;color:#eef2ff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+  canvas{display:block}
+  .ui{position:fixed;left:16px;top:16px;display:flex;flex-direction:column;gap:10px;max-width:340px}
+  .title{font-weight:900;font-size:26px;letter-spacing:-.5px}
+  .title b{color:#14b8a6}
+  .sub{color:#94a3c4;font-size:14px}
+  .group{display:flex;gap:6px;flex-wrap:wrap}
+  button{font:inherit;font-size:13px;background:#121a2d;border:1px solid #24304d;color:#eef2ff;border-radius:10px;padding:7px 11px;cursor:pointer}
+  button.on{background:#14b8a6;color:#042f2e;border-color:transparent;font-weight:700}
+  .lbl{font-size:12px;color:#94a3c4;text-transform:uppercase;letter-spacing:.5px}
+  .info{position:fixed;right:16px;bottom:16px;max-width:380px;background:rgba(18,26,45,.85);border:1px solid #24304d;border-radius:14px;padding:14px 16px;font-size:14px;line-height:1.4;backdrop-filter:blur(6px)}
+  .info h4{margin:0 0 6px;font-size:16px}
+  .info ul{margin:6px 0 0;padding-left:18px}
+  .hint{position:fixed;left:16px;bottom:16px;color:#94a3c4;font-size:12px}
+  .shot .ui,.shot .info,.shot .hint{display:none}
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div class="ui">
+  <div class="title">Smart<b>Cart</b> · серийная насадка</div>
+  <div class="sub">Крепится на ручку любой существующей тележки. Антивандальный корпус, замок под спецключ, зарядка «паровозиком».</div>
+  <div class="lbl">Вид</div>
+  <div class="group" id="views">
+    <button data-v="device" class="on">Насадка крупно</button>
+    <button data-v="cart">На тележке</button>
+    <button data-v="train">Паровозик зарядки</button>
+    <button data-v="explode">Из чего состоит</button>
+  </div>
+  <div class="lbl">Лампа статуса</div>
+  <div class="group" id="lamps">
+    <button data-l="O">Не горит</button>
+    <button data-l="Y">Жёлтая</button>
+    <button data-l="G" class="on">Зелёная</button>
+    <button data-l="R">Красная</button>
+    <button data-l="cycle">Цикл</button>
+  </div>
+  <div class="group"><button id="rot" class="on">Вращение</button><button id="shot">📸 Скрыть панели (для скриншота)</button></div>
+</div>
+<div class="info" id="info"></div>
+<div class="hint">Мышь: вращать · колесо: приблизить · правая кнопка: сдвиг</div>
+
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+
+const INFO = {
+  device: `<h4>Насадка SmartCart</h4>Экран 8" под наклоном к покупателю, задняя камера смотрит в корзину (ИИ-контроль), сверху — лампа статуса для охраны.<ul><li>Корпус: ударопрочный пластик, IP54</li><li>Хомут на ручку + замок под спецключ</li><li>Ориентир себестоимости: ~$60–80 в серии</li></ul>`,
+  cart: `<h4>Ставится на обычную тележку</h4>Магазину не нужно покупать новые тележки: хомут подходит под стандартные ручки Ø 25–35 мм. Установка — 2 минуты.`,
+  train: `<h4>Зарядка «паровозиком»</h4>Тележки и так стоят в ряд. При парковке выдвигается контактная штанга и касается площадки насадки впереди — питание идёт по цепочке от одной розетки у начала ряда.<ul><li>Нет кабелей и ручной зарядки</li><li>Тележка на месте = тележка заряжается</li></ul>`,
+  explode: `<h4>Из чего состоит</h4><ul><li>Сенсорный экран 8" (защитное стекло)</li><li>Плата Android (камера, Wi-Fi, Bluetooth, NFC)</li><li>Аккумулятор на смену + контроллер заряда</li><li>Лампа статуса RGB</li><li>Задняя крышка с камерой «в корзину»</li><li>Хомут с замком и контактами зарядки</li></ul>`
+};
+
+// ---------- сцена ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.shadowMap.enabled = true;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0a0f1c);
+scene.fog = new THREE.Fog(0x0a0f1c, 260, 600);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 1, 2000);
+camera.position.set(45, 125, 60);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.target.set(0, 104, 0);
+
+const key = new THREE.DirectionalLight(0xffffff, 1.6);
+key.position.set(80, 200, 120); key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+Object.assign(key.shadow.camera, { left: -200, right: 200, top: 200, bottom: -200, far: 600 });
+scene.add(key, new THREE.AmbientLight(0x8899bb, 0.4));
+const rim = new THREE.DirectionalLight(0x14b8a6, 0.8); rim.position.set(-100, 120, -150); scene.add(rim);
+
+const floor = new THREE.Mesh(new THREE.CircleGeometry(400, 64), new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.9 }));
+floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+
+// ---------- материалы ----------
+const M = {
+  shell: new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.45, metalness: 0.1 }),
+  accent: new THREE.MeshStandardMaterial({ color: 0x14b8a6, roughness: 0.4 }),
+  black: new THREE.MeshStandardMaterial({ color: 0x0b0f17, roughness: 0.6 }),
+  metal: new THREE.MeshStandardMaterial({ color: 0xc0c6d0, roughness: 0.25, metalness: 0.9 }),
+  gold: new THREE.MeshStandardMaterial({ color: 0xf5c451, roughness: 0.2, metalness: 1 }),
+  handle: new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.5 }),
+  glass: new THREE.MeshStandardMaterial({ color: 0x0b1220, roughness: 0.05, metalness: 0.2 }),
+  pcb: new THREE.MeshStandardMaterial({ color: 0x065f46, roughness: 0.6 }),
+  battery: new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 }),
+  wire: new THREE.LineBasicMaterial({ color: 0x8b95a7 })
+};
+
+// ---------- экран: рисуем интерфейс на текстуре ----------
+function screenTexture() {
+  const c = document.createElement("canvas"); c.width = 1024; c.height = 576;
+  const g = c.getContext("2d");
+  g.fillStyle = "#0a0f1c"; g.fillRect(0, 0, 1024, 576);
+  g.fillStyle = "#eef2ff"; g.font = "bold 30px system-ui"; g.fillText("🛒 SmartCart", 24, 46);
+  g.fillStyle = "#94a3c4"; g.font = "20px system-ui"; g.fillText("Тележка №7", 830, 44);
+  const grd = g.createLinearGradient(0, 70, 0, 470); grd.addColorStop(0, "#f59e0b"); grd.addColorStop(1, "#b45309");
+  g.fillStyle = grd; roundRect(g, 20, 70, 520, 400, 26); g.fill();
+  g.font = "140px system-ui"; g.fillText("🍪", 50, 260);
+  g.fillStyle = "#fff"; g.font = "bold 46px system-ui"; g.fillText("К соку —", 230, 180); g.fillText("печенье", 230, 232);
+  g.font = "24px system-ui"; g.fillText("скидка прямо сейчас", 230, 272);
+  g.fillStyle = "#fff"; roundRect(g, 50, 360, 170, 80, 16); g.fill();
+  g.fillStyle = "#111"; g.font = "900 56px system-ui"; g.fillText("−20%", 60, 420);
+  g.fillStyle = "#121a2d"; roundRect(g, 560, 70, 444, 400, 26); g.fill();
+  g.fillStyle = "#94a3c4"; g.font = "22px system-ui"; g.fillText("Ваш чек", 584, 108);
+  [["🧃 Сок яблочный", "120"], ["🍫 Шоколад", "85"], ["💧 Вода 1,5 л", "40"], ["🍌 Бананы 1,2 кг", "192"]].forEach(([n, p], i) => {
+    g.fillStyle = "#eef2ff"; g.font = "26px system-ui"; g.fillText(n, 584, 160 + i * 56);
+    g.font = "bold 26px system-ui"; g.fillText(p + " с", 920, 160 + i * 56);
+  });
+  g.fillStyle = "#eef2ff"; g.font = "900 44px system-ui"; g.fillText("437 сом", 584, 440);
+  g.fillStyle = "#14b8a6"; roundRect(g, 820, 395, 165, 62, 14); g.fill();
+  g.fillStyle = "#042f2e"; g.font = "bold 26px system-ui"; g.fillText("Оплатить", 840, 436);
+  g.fillStyle = "#121a2d"; roundRect(g, 20, 490, 984, 66, 16); g.fill();
+  g.fillStyle = "#eef2ff"; g.font = "bold 26px system-ui"; g.fillText("Поднесите QR товара к камере над корзиной", 44, 532);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return t;
+}
+function roundRect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+const SCREEN_TEX = screenTexture();
+
+// ---------- насадка ----------
+const lampMats = [];
+function makeDevice() {
+  const dev = new THREE.Group();
+  const parts = {};
+  // хомут на ручку
+  const clamp = new THREE.Mesh(new RoundedBoxGeometry(9, 6.5, 6.5, 4, 1.2), M.black);
+  clamp.castShadow = true; dev.add(clamp);
+  const band = new THREE.Mesh(new THREE.TorusGeometry(3.25, 0.35, 12, 40), M.accent);
+  band.rotation.y = Math.PI / 2; band.position.x = 4.6; dev.add(band);
+  const band2 = band.clone(); band2.position.x = -4.6; dev.add(band2);
+  // замок
+  const lock = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 0.6, 24), M.metal);
+  lock.position.set(0, -3.35, 0); dev.add(lock);
+  const slot = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.1, 1.1), M.black);
+  slot.position.set(0, -3.68, 0); dev.add(slot);
+  // площадка зарядки сзади (принимает штангу от тележки позади)
+  const pad = new THREE.Mesh(new RoundedBoxGeometry(5, 3, 0.6, 2, 0.2), M.black);
+  pad.position.set(0, -1, 3.5); dev.add(pad);
+  [-1.2, 1.2].forEach((x) => { const p = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.4, 0.2), M.gold); p.position.set(x, -1, 3.85); dev.add(p); });
+  // контактная штанга вперёд (выдвигается при парковке)
+  const arm = new THREE.Group();
+  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 1, 16), M.metal);
+  rod.rotation.x = Math.PI / 2; rod.position.z = -0.5; arm.add(rod);
+  arm.position.set(0, -1, -3.25); dev.add(arm);
+  const armHead = new THREE.Group();
+  const head = new THREE.Mesh(new RoundedBoxGeometry(4.6, 2.6, 1.2, 2, 0.3), M.black); armHead.add(head);
+  [-1.2, 1.2].forEach((x) => { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.6, 12), M.gold); p.rotation.x = Math.PI / 2; p.position.set(x, 0, -0.7); armHead.add(p); });
+  dev.add(armHead);
+  parts.arm = arm; parts.armHead = armHead;
+
+  // стойка
+  const neck = new THREE.Mesh(new RoundedBoxGeometry(5, 8, 3, 3, 0.8), M.shell);
+  neck.position.set(0, 6, -0.5); neck.rotation.x = -0.25; neck.castShadow = true; dev.add(neck);
+
+  // голова с экраном
+  const headG = new THREE.Group();
+  headG.position.set(0, 13, 0.6); headG.rotation.x = -0.62;
+  dev.add(headG);
+  const shell = new THREE.Mesh(new RoundedBoxGeometry(24, 15, 3, 5, 1.2), M.shell);
+  shell.castShadow = true; headG.add(shell);
+  const screen = new THREE.Group();
+  const bezel = new THREE.Mesh(new RoundedBoxGeometry(22.6, 13.6, 0.4, 3, 0.18), M.glass);
+  screen.add(bezel);
+  const disp = new THREE.Mesh(new THREE.PlaneGeometry(20.4, 11.5), new THREE.MeshBasicMaterial({ map: SCREEN_TEX, toneMapped: false }));
+  disp.position.z = 0.21; screen.add(disp);
+  screen.position.z = 1.45; headG.add(screen);
+  // лампа статуса — полоса сверху
+  const lampMat = new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0x22c55e, emissiveIntensity: 2.2, roughness: 0.3 });
+  lampMats.push(lampMat);
+  const lamp = new THREE.Mesh(new RoundedBoxGeometry(15, 1.1, 2.2, 3, 0.45), lampMat);
+  lamp.position.set(0, 7.6, -0.2); headG.add(lamp);
+  // камера сзади — смотрит в корзину
+  const camBump = new THREE.Mesh(new RoundedBoxGeometry(5, 3, 0.8, 2, 0.3), M.black);
+  camBump.position.set(0, 3.5, -1.75); headG.add(camBump);
+  const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 0.5, 24), M.glass);
+  lens.rotation.x = Math.PI / 2; lens.position.set(-1, 3.5, -2.2); headG.add(lens);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.12, 8, 24), M.metal);
+  ring.position.set(-1, 3.5, -2.35); headG.add(ring);
+  const ir = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.4, 12), new THREE.MeshStandardMaterial({ color: 0x330000, emissive: 0x550000 }));
+  ir.rotation.x = Math.PI / 2; ir.position.set(1.4, 3.5, -2.2); headG.add(ir);
+  // логотип-полоса
+  const strip = new THREE.Mesh(new THREE.BoxGeometry(24.1, 0.5, 0.5), M.accent);
+  strip.position.set(0, -7.3, 1.2); headG.add(strip);
+  // внутренности (видны в «разборке»)
+  const pcb = new THREE.Mesh(new THREE.BoxGeometry(16, 9, 0.3), M.pcb);
+  const chips = new THREE.Group(); pcb.add(chips);
+  [[-4, 1, 3, 3], [2, 2, 2, 2], [5, -2, 3, 1.5], [-1, -2.5, 4, 1]].forEach(([x, y, w, h]) => { const c = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.5), M.black); c.position.set(x, y, 0.3); chips.add(c); });
+  const bat = new THREE.Mesh(new RoundedBoxGeometry(14, 7, 1, 2, 0.3), M.battery);
+  pcb.visible = bat.visible = false;
+  headG.add(pcb, bat);
+  parts.shell = shell; parts.screen = screen; parts.pcb = pcb; parts.bat = bat; parts.lamp = lamp; parts.camBump = camBump; parts.lens = lens; parts.ring = ring; parts.ir = ir; parts.headG = headG;
+  dev.userData.parts = parts;
+  return dev;
+}
+
+// ---------- тележка (проволочная) ----------
+function makeCart() {
+  const cart = new THREE.Group();
+  const pts = [];
+  const L = (a, b) => pts.push(new THREE.Vector3(...a), new THREE.Vector3(...b));
+  // корзина: верх шире, низ уже; ручка в z=0, корзина уходит в -z
+  const top = { y: 98, z0: -6, z1: -88, x: 27 }, bot = { y: 55, z0: -16, z1: -84, x: 23 };
+  for (let i = 0; i <= 10; i++) { // продольные прутья по бокам и дну
+    const t = i / 10;
+    const yT = top.y, yB = bot.y;
+    [-1, 1].forEach((s) => {
+      const z0 = top.z0 + (top.z1 - top.z0) * t, z0b = bot.z0 + (bot.z1 - bot.z0) * t;
+      L([s * top.x, yT, z0], [s * bot.x, yB, z0b]);
+    });
+    const xb = -bot.x + 2 * bot.x * t;
+    L([xb, bot.y, bot.z0], [xb, bot.y, bot.z1]);
+    const xt = -top.x + 2 * top.x * t;
+    L([xt, top.y, top.z1], [xt * (bot.x / top.x), bot.y, bot.z1]);
+    L([xt, top.y, top.z0], [xt * (bot.x / top.x), bot.y, bot.z0]);
+  }
+  for (let j = 0; j <= 5; j++) { // горизонтальные пояса
+    const t = j / 5, y = bot.y + (top.y - bot.y) * t;
+    const x = bot.x + (top.x - bot.x) * t, z0 = bot.z0 + (top.z0 - bot.z0) * t, z1 = bot.z1 + (top.z1 - bot.z1) * t;
+    L([-x, y, z0], [x, y, z0]); L([-x, y, z1], [x, y, z1]); L([-x, y, z0], [-x, y, z1]); L([x, y, z0], [x, y, z1]);
+  }
+  // рама и ножки
+  L([-24, 100, 0], [-24, 12, -6]); L([24, 100, 0], [24, 12, -6]);
+  L([-24, 12, -6], [-22, 12, -86]); L([24, 12, -6], [22, 12, -86]);
+  L([-22, 12, -86], [-23, 55, -84]); L([22, 12, -86], [23, 55, -84]);
+  L([-24, 12, -6], [24, 12, -6]); L([-22, 12, -86], [22, 12, -86]);
+  for (let i = 1; i < 6; i++) { const z = -6 - i * 13.3; L([-23, 14, z], [23, 14, z]); }
+  const lines = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), M.wire);
+  cart.add(lines);
+  // ручка
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 54, 24), M.handle);
+  handle.rotation.z = Math.PI / 2; handle.position.y = 100; handle.castShadow = true; cart.add(handle);
+  // колёса
+  [[-24, -6], [24, -6], [-22, -86], [22, -86]].forEach(([x, z]) => {
+    const w = new THREE.Mesh(new THREE.CylinderGeometry(6, 6, 3, 24), M.black);
+    w.rotation.z = Math.PI / 2; w.position.set(x, 6, z); w.castShadow = true; cart.add(w);
+  });
+  return cart;
+}
+
+// ---------- сборка сцены ----------
+const NEST = 26;          // шаг тележек в ряду
+const ARM_FULL = NEST - 7.3;
+const units = [];
+for (let k = 0; k < 4; k++) {
+  const cart = makeCart();
+  const dev = makeDevice();
+  dev.position.set(0, 100, 0);
+  cart.add(dev);
+  cart.position.z = -k * NEST;
+  cart.userData.dev = dev;
+  scene.add(cart);
+  units.push(cart);
+}
+// док у начала ряда
+const dock = new THREE.Group();
+const dockBox = new THREE.Mesh(new RoundedBoxGeometry(10, 10, 5, 3, 1), M.shell);
+dock.add(dockBox);
+const dockLed = new THREE.Mesh(new THREE.BoxGeometry(6, 0.8, 0.3), new THREE.MeshStandardMaterial({ color: 0x111, emissive: 0x14b8a6, emissiveIntensity: 2 }));
+dockLed.position.set(0, 3, 2.6); dock.add(dockLed);
+[-1.2, 1.2].forEach((x) => { const p = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.4, 0.3), M.gold); p.position.set(x, -1, 2.6); dock.add(p); });
+const post = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 2.5, 99, 16), M.shell);
+post.position.y = -50; dock.add(post);
+dock.position.set(0, 99, -3 * NEST - (3.25 + ARM_FULL + 0.6) - 1.3 - 2.5);
+scene.add(dock);
+
+// импульсы энергии вдоль цепочки
+const pulses = [];
+for (let i = 0; i < 18; i++) {
+  const s = new THREE.Mesh(new THREE.SphereGeometry(0.55, 12, 12), new THREE.MeshBasicMaterial({ color: 0x5eead4 }));
+  s.userData.t = i / 18; scene.add(s); pulses.push(s);
+}
+
+// ---------- лампа ----------
+const LAMP = { O: 0x000000, Y: 0xfacc15, G: 0x22c55e, R: 0xef4444 };
+let lampMode = "G", cycleT = 0;
+function setLamp(c) { lampMats.forEach((m) => { m.emissive.setHex(LAMP[c]); m.color.setHex(c === "O" ? 0x1a1a1a : 0x111111); }); }
+setLamp("G");
+
+// ---------- режимы ----------
+let view = "device", explodeT = 0, trainT = 0;
+const CAM = {
+  device: { pos: [38, 128, 52], target: [0, 108, 0] },
+  cart: { pos: [150, 160, 120], target: [0, 70, -40] },
+  train: { pos: [190, 170, 90], target: [0, 90, -55] },
+  explode: { pos: [55, 135, 42], target: [0, 110, 0] }
+};
+let camFrom = null, camTo = null, camK = 1;
+function go(v) {
+  view = v;
+  camFrom = { pos: camera.position.clone(), target: controls.target.clone() };
+  camTo = { pos: new THREE.Vector3(...CAM[v].pos), target: new THREE.Vector3(...CAM[v].target) };
+  camK = 0;
+  document.getElementById("info").innerHTML = INFO[v];
+  document.querySelectorAll("#views button").forEach((b) => b.classList.toggle("on", b.dataset.v === v));
+}
+document.getElementById("views").onclick = (e) => e.target.dataset.v && go(e.target.dataset.v);
+document.getElementById("lamps").onclick = (e) => {
+  const l = e.target.dataset.l; if (!l) return;
+  lampMode = l; if (l !== "cycle") setLamp(l);
+  document.querySelectorAll("#lamps button").forEach((b) => b.classList.toggle("on", b.dataset.l === l));
+};
+let autoRot = true;
+document.getElementById("rot").onclick = (e) => { autoRot = !autoRot; e.target.classList.toggle("on", autoRot); };
+document.getElementById("shot").onclick = () => { document.body.classList.add("shot"); setTimeout(() => alert("Панели скрыты. Сделайте скриншот, затем нажмите Esc."), 50); };
+addEventListener("keydown", (e) => e.key === "Escape" && document.body.classList.remove("shot"));
+controls.addEventListener("start", () => { autoRot = false; document.getElementById("rot").classList.remove("on"); });
+
+// ---------- анимация ----------
+const clock = new THREE.Clock();
+const ease = (t) => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+function tick() {
+  const dt = Math.min(clock.getDelta(), 0.05), time = clock.elapsedTime;
+  // камера
+  if (camK < 1) {
+    camK = Math.min(1, camK + dt * 0.9);
+    const k = ease(camK);
+    camera.position.lerpVectors(camFrom.pos, camTo.pos, k);
+    controls.target.lerpVectors(camFrom.target, camTo.target, k);
+  } else if (autoRot) {
+    const off = camera.position.clone().sub(controls.target);
+    off.applyAxisAngle(new THREE.Vector3(0, 1, 0), dt * 0.15);
+    camera.position.copy(controls.target).add(off);
+  }
+  // видимость тележек
+  const showCarts = view !== "device" && view !== "explode";
+  units.forEach((u, i) => {
+    u.visible = i === 0 || view === "train";
+    u.children.forEach((ch) => { if (ch !== u.userData.dev) ch.visible = showCarts; });
+  });
+  dock.visible = view === "train";
+  // штанга: выдвинута в паровозике
+  trainT += ((view === "train" ? 1 : 0) - trainT) * Math.min(1, dt * 2.5);
+  const armLen = 1 + (ARM_FULL - 1) * trainT;
+  units.forEach((u) => {
+    const p = u.userData.dev.userData.parts;
+    p.arm.scale.z = armLen; p.armHead.position.set(0, -1, -3.25 - armLen - 0.6);
+  });
+  // разборка
+  explodeT += ((view === "explode" ? 1 : 0) - explodeT) * Math.min(1, dt * 2.5);
+  units.forEach((u) => {
+    const p = u.userData.dev.userData.parts;
+    p.screen.position.z = 1.45 + explodeT * 9;
+    p.pcb.visible = p.bat.visible = explodeT > 0.02;
+    p.pcb.position.z = explodeT * 4.5; p.bat.position.z = -explodeT * 1;
+    p.shell.position.z = -explodeT * 7;
+    [p.camBump, p.lens, p.ring, p.ir].forEach((m) => (m.userData.z0 ??= m.position.z, m.position.z = m.userData.z0 - explodeT * 7));
+    p.lamp.position.y = 7.6 + explodeT * 5;
+  });
+  // лампа
+  if (lampMode === "cycle") { cycleT += dt; setLamp(["O", "Y", "G", "R"][Math.floor(cycleT / 1.5) % 4]); }
+  if (lampMode === "R" || (lampMode === "cycle" && Math.floor(cycleT / 1.5) % 4 === 3)) lampMats.forEach((m) => (m.emissiveIntensity = (Math.floor(time * 3) % 2) ? 2.4 : 0.2));
+  else lampMats.forEach((m) => (m.emissiveIntensity = 2.2));
+  // импульсы энергии: от дока назад по цепочке
+  pulses.forEach((s) => {
+    s.visible = view === "train" && trainT > 0.9;
+    if (!s.visible) return;
+    s.userData.t = (s.userData.t + dt * 0.12) % 1;
+    const zStart = dock.position.z, zEnd = 3.5;
+    s.position.set(0, 99, zStart + (zEnd - zStart) * s.userData.t);
+  });
+  controls.update();
+  renderer.render(scene, camera);
+  requestAnimationFrame(tick);
+}
+go("device");
+camera.position.set(...CAM.device.pos); controls.target.set(...CAM.device.target); camK = 1;
+tick();
+addEventListener("resize", () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+</script>
+</body>
+</html>

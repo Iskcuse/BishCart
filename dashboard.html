@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SmartCart — панель магазина</title>
+<link rel="stylesheet" href="css/terminal.css">
+<style>
+  html,body{overflow:auto;user-select:auto}
+  .wrap{padding:18px 22px;display:flex;flex-direction:column;gap:14px;max-width:1500px;margin:0 auto}
+  .top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
+  .kpi{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+  .kpi .l{color:var(--muted);font-size:13px}
+  .kpi .v{font-size:30px;font-weight:800;letter-spacing:-.5px;margin-top:4px}
+  .kpi .s{font-size:12px;color:var(--muted);margin-top:2px}
+  .grid{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:12px}
+  .box{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px;min-height:200px}
+  .box h3{margin:0 0 10px;font-size:15px;color:var(--muted);font-weight:600;display:flex;justify-content:space-between}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  td,th{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left}
+  th{color:var(--muted);font-weight:500;font-size:12px}
+  td.r,th.r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  td{vertical-align:middle}
+  .lampbig{display:inline-block;width:14px;height:14px;border-radius:50%;background:#334155;vertical-align:-2px}
+  .lampbig.Y{background:var(--yellow);box-shadow:0 0 10px var(--yellow)}
+  .lampbig.G{background:var(--green);box-shadow:0 0 10px var(--green)}
+  .lampbig.R{background:var(--red);box-shadow:0 0 10px var(--red)}
+  .bars .bar{display:grid;grid-template-columns:minmax(150px,42%) 1fr 32px;gap:8px;align-items:center;font-size:13px;margin:6px 0}
+  .bars .track{height:12px;background:var(--panel2);border-radius:6px;overflow:hidden}
+  .bars .fill{height:100%;background:var(--teal);border-radius:6px;transition:width .4s}
+  .feed{font-size:13px;max-height:300px;overflow:auto}
+  .feed div{padding:5px 0;border-bottom:1px solid var(--line)}
+  .feed time{color:var(--muted);margin-right:6px;font-variant-numeric:tabular-nums}
+  .sim{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 4px;margin-left:4px}
+  @media (max-width:1100px){.kpis{grid-template-columns:repeat(3,1fr)}.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="logo">📊 Smart<b>Cart</b></div>
+    <div class="store" id="store"></div>
+    <div class="spacer"></div>
+    <div class="chip"><span class="dot" id="cloudDot"></span><span id="cloudText"></span></div>
+    <button class="b small" id="simBtn">▶ Демо-поток покупателей</button>
+    <button class="b small" id="clearBtn">Очистить</button>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi"><div class="l">Тележек в зале</div><div class="v" id="kActive">0</div><div class="s" id="kActiveS">с покупками</div></div>
+    <div class="kpi"><div class="l">Выручка через тележки</div><div class="v" id="kRev">0</div><div class="s" id="kRevS">0 покупок</div></div>
+    <div class="kpi"><div class="l">Средний чек</div><div class="v" id="kAvg">0</div><div class="s">без кассы и очереди</div></div>
+    <div class="kpi"><div class="l">Конверсия рекламы</div><div class="v" id="kCR">0%</div><div class="s" id="kCRS">показ → покупка</div></div>
+    <div class="kpi"><div class="l">Доход от брендов</div><div class="v" id="kAdRev">0</div><div class="s" id="kAdRevS">оценка по тарифу</div></div>
+    <div class="kpi"><div class="l">Сигналы защиты</div><div class="v" id="kAI">0</div><div class="s" id="kAIS">ИИ · подделки QR</div></div>
+  </div>
+
+  <div class="grid">
+    <div class="box">
+      <h3><span>Тележки сейчас</span><span id="cartsN"></span></h3>
+      <table><thead><tr><th></th><th>Тележка</th><th>Статус</th><th class="r">Товаров</th><th class="r">Сумма</th><th>Заметки</th></tr></thead><tbody id="cartsT"></tbody></table>
+    </div>
+    <div class="box">
+      <h3><span>Реклама брендов</span><span>показы → покупки</span></h3>
+      <table><thead><tr><th>Бренд</th><th class="r">Показы</th><th class="r">Покупки</th><th class="r">CR</th><th class="r">Доход</th></tr></thead><tbody id="adsT"></tbody></table>
+    </div>
+    <div class="box">
+      <h3><span>Что берут вместе</span><span>ИИ-аналитика корзин</span></h3>
+      <div class="bars" id="pairs"></div>
+    </div>
+    <div class="box">
+      <h3><span>Топ товаров</span><span>сканы</span></h3>
+      <div class="bars" id="top"></div>
+    </div>
+    <div class="box" style="grid-column:span 2">
+      <h3><span>Лента событий</span><span id="evN"></span></h3>
+      <div class="feed" id="feed"></div>
+    </div>
+  </div>
+  <div class="muted" style="font-size:12px">Тариф для брендов (модель для питча): <span id="tariff"></span>. Строки с пометкой «симуляция» сгенерированы кнопкой «Демо-поток».</div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="js/config.js"></script>
+<script src="data/products.js"></script>
+<script src="data/ads.js"></script>
+<script src="js/common.js"></script>
+<script>
+(function () {
+  const SC = window.SC, $ = SC.$;
+  const TARIFF = { perShow: 1, perSale: 10 }; // сом
+  $("#tariff").textContent = `${TARIFF.perShow} сом за показ + ${TARIFF.perSale} сом за покупку после показа`;
+  $("#store").textContent = SC_CONFIG.storeName;
+  const cloud = new SC.Cloud();
+  $("#cloudDot").className = "dot " + (cloud.mode === "firebase" ? "on" : "");
+  $("#cloudText").textContent = cloud.mode === "firebase" ? "Firebase: онлайн" : "Локально (без облака)";
+
+  const T = { O: "Покупка идёт", Y: "Нужна проверка", G: "Оплачено", R: "Нужен сотрудник" };
+  const adById = Object.fromEntries((window.SC_ADS || []).map((a) => [a.id, a]));
+  let carts = {}, events = [];
+
+  cloud.onCarts((data, partial) => { if (!partial) carts = {}; Object.assign(carts, data); schedule(); });
+  cloud.onEvents((ev) => { events.push(ev); schedule(); });
+
+  let rt = null;
+  function schedule() { clearTimeout(rt); rt = setTimeout(render, 150); }
+
+  function render() {
+    // KPI
+    const list = Object.values(carts).filter((c) => c && Date.now() - c.updated < 3 * 3600e3);
+    const active = list.filter((c) => c.count > 0 && c.payment !== "paid");
+    $("#kActive").textContent = active.length;
+    $("#kActiveS").textContent = `${list.filter((c) => c.status === "Y").length} на проверке · ${list.filter((c) => c.status === "R").length} ждут сотрудника`;
+    const pays = events.filter((e) => e.type === "payment_ok");
+    const rev = pays.reduce((s, e) => s + (e.total || 0), 0);
+    $("#kRev").textContent = SC.fmt(rev);
+    $("#kRevS").textContent = pays.length + " покупок";
+    $("#kAvg").textContent = pays.length ? SC.fmt(rev / pays.length) : "—";
+
+    // реклама
+    const shows = {}, sales = {}, disc = {};
+    events.forEach((e) => {
+      if (e.type === "ad_shown") shows[e.ad] = (shows[e.ad] || 0) + 1;
+      if (e.type === "ad_conversion") { sales[e.ad] = (sales[e.ad] || 0) + 1; disc[e.ad] = (disc[e.ad] || 0) + (e.discountSum || 0); }
+    });
+    const totShow = Object.values(shows).reduce((a, b) => a + b, 0), totSale = Object.values(sales).reduce((a, b) => a + b, 0);
+    $("#kCR").textContent = totShow ? Math.round((totSale / totShow) * 100) + "%" : "—";
+    $("#kCRS").textContent = `${totShow} показов → ${totSale} покупок`;
+    const adRev = totShow * TARIFF.perShow + totSale * TARIFF.perSale;
+    $("#kAdRev").textContent = SC.fmt(adRev);
+    $("#kAdRevS").textContent = "показы + покупки по акциям";
+    $("#adsT").innerHTML = (window.SC_ADS || []).map((a) => {
+      const s = shows[a.id] || 0, c = sales[a.id] || 0;
+      return `<tr><td>${a.emoji} ${SC.esc(a.brand)}</td><td class="r">${s}</td><td class="r">${c}</td><td class="r">${s ? Math.round((c / s) * 100) + "%" : "—"}</td><td class="r">${SC.fmt(s * TARIFF.perShow + c * TARIFF.perSale)}</td></tr>`;
+    }).join("");
+
+    // защита
+    const ai = events.filter((e) => e.type === "ai_alert").length, fake = events.filter((e) => e.type === "fake_qr").length;
+    $("#kAI").textContent = ai + fake;
+    $("#kAIS").textContent = `ИИ: ${ai} · поддельных QR: ${fake}`;
+
+    // тележки
+    $("#cartsN").textContent = list.length + " всего";
+    $("#cartsT").innerHTML = list.sort((a, b) => String(a.cartId).localeCompare(String(b.cartId), "ru", { numeric: true })).map((c) => {
+      const notes = [];
+      if (c.age18Pending) notes.push("🔞 18+");
+      if (c.aiOpen) notes.push("🧠 ИИ");
+      if (c.saved) notes.push("🏷️ −" + SC.fmt(c.saved));
+      if (c.payment === "pending") notes.push("💳 оплачивает");
+      return `<tr><td><span class="lampbig ${c.status}"></span></td><td>№${SC.esc(c.cartId)}${c.sim ? '<span class="sim">симуляция</span>' : ""}</td><td>${T[c.status]}</td><td class="r">${c.count}</td><td class="r">${SC.fmt(c.total)}</td><td>${notes.join(" ")}</td></tr>`;
+    }).join("") || '<tr><td colspan="6" class="muted">Откройте терминал тележки или нажмите «Демо-поток покупателей»</td></tr>';
+
+    // топ товаров
+    const cnt = {};
+    events.filter((e) => e.type === "scan").forEach((e) => (cnt[e.product] = (cnt[e.product] || 0) + 1));
+    bars("#top", Object.entries(cnt).map(([id, n]) => [nameOf(id), n]));
+
+    // что берут вместе (по покупкам-сессиям)
+    const bySession = {};
+    events.filter((e) => e.type === "scan").forEach((e) => ((bySession[e.session] ||= new Set()).add(e.product)));
+    const pairs = {};
+    Object.values(bySession).forEach((set) => {
+      const a = [...set].sort();
+      for (let i = 0; i < a.length; i++) for (let j = i + 1; j < a.length; j++) { const k = a[i] + "|" + a[j]; pairs[k] = (pairs[k] || 0) + 1; }
+    });
+    bars("#pairs", Object.entries(pairs).filter(([, n]) => n > 1 || Object.keys(pairs).length < 8).map(([k, n]) => { const [x, y] = k.split("|"); return [short(x) + " + " + short(y), n]; }));
+
+    // лента
+    $("#evN").textContent = events.length + " событий";
+    $("#feed").innerHTML = events.slice(-60).reverse().map((e) => `<div><time>${new Date(e.ts).toLocaleTimeString("ru-RU")}</time>${describe(e)}</div>`).join("");
+  }
+
+  const nameOf = (id) => (SC.product(id) || { name: id }).name;
+  const short = (id) => { const p = SC.product(id); return p ? p.emoji + " " + p.name.split(" ")[0] : id; };
+  function bars(sel, rows) {
+    rows.sort((a, b) => b[1] - a[1]); rows = rows.slice(0, 7);
+    const max = Math.max(1, ...rows.map((r) => r[1]));
+    $(sel).innerHTML = rows.map(([n, v]) => `<div class="bar"><span>${SC.esc(n)}</span><div class="track"><div class="fill" style="width:${(v / max) * 100}%"></div></div><span class="r">${v}</span></div>`).join("") || '<div class="muted">Пока нет данных</div>';
+  }
+  function describe(e) {
+    const c = `<b>№${SC.esc(e.cartId)}</b>`;
+    switch (e.type) {
+      case "scan": return `${c} пробил ${SC.esc(e.name)} — ${SC.fmt(e.price)}${e.age18 ? " 🔞" : ""}`;
+      case "remove": return `${c} убрал ${SC.esc(nameOf(e.product))}`;
+      case "ad_shown": return `${c} 📺 показана акция «${SC.esc(e.brand)}»`;
+      case "ad_conversion": return `${c} 🎯 купил по рекламе «${SC.esc(e.brand)}» (скидка ${SC.fmt(e.discountSum)})`;
+      case "ai_alert": return `${c} 🧠 <span style="color:var(--yellow)">ИИ: изменение корзины без скана${e.label ? " (" + SC.esc(e.label) + ")" : ""}${e.afterPay ? " после оплаты!" : ""}</span>`;
+      case "ai_cleared": return `${c} 🧠 корзина проверена сотрудником`;
+      case "fake_qr": return `${c} 🚫 <span style="color:var(--red)">поддельный QR${e.name ? ": " + SC.esc(e.name) : ""}</span>`;
+      case "pay_start": return `${c} 💳 начал оплату ${SC.fmt(e.total)}`;
+      case "payment_ok": return `${c} ✅ <span style="color:var(--green)">оплачено ${SC.fmt(e.total)}</span>${e.cash ? " (на кассе)" : ""}`;
+      case "payment_fail": return `${c} ❌ <span style="color:var(--red)">оплата не прошла</span>`;
+      case "age_confirm": return `${c} 🔞 возраст подтверждён`;
+      case "reset": return `${c} 🔄 тележка вернулась в ряд`;
+      default: return `${c} ${SC.esc(e.type)}`;
+    }
+  }
+
+  // ---------- демо-поток: имитация покупателей для питча ----------
+  let simOn = false, simT = null;
+  const sims = {};
+  $("#simBtn").onclick = () => {
+    simOn = !simOn;
+    $("#simBtn").textContent = simOn ? "⏸ Остановить демо-поток" : "▶ Демо-поток покупателей";
+    if (simOn) simStep(); else clearTimeout(simT);
+  };
+  $("#clearBtn").onclick = async () => { carts = {}; events = []; if (cloud.mode === "firebase" && confirm("Очистить данные в Firebase?")) await cloud.clearAll(); render(); };
+  const P = () => window.SC_PRODUCTS;
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
+  function emit(ev) { ev.ts = Date.now(); ev.sim = true; events.push(ev); }
+  function simStep() {
+    const ids = ["12", "15", "21", "23", "31", "40"];
+    const id = pick(ids);
+    let c = sims[id];
+    if (!c || c.payment === "paid") {
+      if (c && Math.random() < 0.5) { emit({ type: "reset", cartId: id, session: c.session }); }
+      c = sims[id] = { cartId: id, sim: true, session: SC.uid(), items: [], shown: {}, payment: "none", age18: false, ai: 0, saved: 0 };
+    }
+    const r = Math.random();
+    if (c.items.length >= 3 && r < 0.3) {
+      if (Math.random() < 0.08) { c.payment = "failed"; emit({ type: "payment_fail", cartId: id, total: tot(c), session: c.session }); }
+      else { c.payment = "paid"; c.age18 = false; c.ai = 0; emit({ type: "payment_ok", cartId: id, total: tot(c), count: c.items.length, session: c.session }); }
+    } else if (r < 0.04) {
+      c.ai++; emit({ type: "ai_alert", cartId: id, label: pick(["бутылка", "пачка", null]), session: c.session });
+    } else {
+      // покупатель с некоторой вероятностью берёт рекламируемый товар
+      const shownAds = Object.keys(c.shown).map((k) => adById[k]).filter((a) => !c.items.find((i) => i.id === a.promo));
+      let p = shownAds.length && Math.random() < 0.35 ? SC.product(pick(shownAds).promo) : pick(P());
+      const disc = shownAds.find((a) => a.promo === p.id);
+      const price = p.weight ? Math.round(p.price * (0.6 + Math.random())) : p.price;
+      c.items.push({ id: p.id, price: Math.round(price * (1 - (disc ? disc.discount / 100 : 0))) });
+      if (p.age18) c.age18 = true;
+      emit({ type: "scan", cartId: id, product: p.id, name: p.name, price, cat: p.cat, age18: !!p.age18, session: c.session });
+      if (disc) { emit({ type: "ad_conversion", cartId: id, ad: disc.id, brand: disc.brand, product: p.id, discountSum: Math.round(price * disc.discount / 100), session: c.session }); c.saved += Math.round(price * disc.discount / 100); }
+      const ad = (window.SC_ADS || []).find((a) => a.triggers.includes(p.cat) && !c.shown[a.id]);
+      if (ad) { c.shown[ad.id] = 1; emit({ type: "ad_shown", cartId: id, ad: ad.id, brand: ad.brand, session: c.session }); }
+    }
+    carts[id] = {
+      cartId: id, sim: true, count: c.items.length, total: tot(c), saved: c.saved, payment: c.payment,
+      status: c.payment === "failed" ? "R" : c.age18 || c.ai ? "Y" : c.payment === "paid" ? "G" : "O",
+      age18Pending: c.age18, aiOpen: c.ai, updated: Date.now()
+    };
+    if (c.payment === "failed" && Math.random() < 0.5) setTimeout(() => { c.payment = "paid"; c.age18 = false; c.ai = 0; emit({ type: "payment_ok", cartId: id, total: tot(c), cash: true, session: c.session }); carts[id].status = "G"; carts[id].payment = "paid"; render(); }, 6000);
+    render();
+    simT = setTimeout(simStep, 700 + Math.random() * 900);
+  }
+  const tot = (c) => c.items.reduce((s, i) => s + i.price, 0);
+
+  render();
+})();
+</script>
+</body>
+</html>

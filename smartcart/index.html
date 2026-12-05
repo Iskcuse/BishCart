@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0a0f1c">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<title>SmartCart — терминал тележки</title>
+<link rel="stylesheet" href="css/terminal.css">
+</head>
+<body data-lamp="O">
+<div id="edge"></div>
+<div id="toasts"></div>
+
+<div id="rotate"><div style="font-size:64px">📱↻</div>Поверните телефон горизонтально</div>
+
+<div id="start">
+  <div class="t">Smart<b>Cart</b></div>
+  <div class="s">Насадка самообслуживания на обычную тележку: сканируйте товары, оплачивайте на ходу, выходите без очереди.</div>
+  <button id="startBtn">Начать покупки</button>
+  <div class="s" style="font-size:12px">Нужен доступ к камере. Лучше всего — Chrome на Android.</div>
+</div>
+
+<div class="app">
+  <header>
+    <div class="logo" id="logo">🛒 Smart<b>Cart</b></div>
+    <div class="store"><span id="storeName"></span> · Тележка <b id="cartNo">№7</b></div>
+    <div class="spacer"></div>
+    <div class="chip" title="Статус лампы"><span class="dot" id="statusDot"></span><span id="statusText">Покупка идёт</span></div>
+    <div class="chip btn" id="lampBtn"><span class="dot" id="lampDot"></span><span id="lampText">Лампа: подключить</span></div>
+    <div class="chip" id="cloudChip"><span class="dot" id="cloudDot"></span><span id="cloudText">Офлайн</span></div>
+    <div class="chip btn" id="staffBtn">👤 Сотрудник</div>
+  </header>
+
+  <main>
+    <section class="ad" id="ad">
+      <div class="ad-top"><span class="ad-tag">Реклама</span><span id="adBrand"></span></div>
+      <div class="ad-body">
+        <div class="ad-emoji" id="adEmoji">🛒</div>
+        <div>
+          <div class="ad-title" id="adTitle"></div>
+          <div class="ad-text" id="adText"></div>
+        </div>
+      </div>
+      <div class="ad-bottom">
+        <div>
+          <div id="adDisc"></div>
+          <div class="ad-why" id="adWhy"></div>
+        </div>
+        <div class="ad-price" id="adPrice"></div>
+      </div>
+    </section>
+
+    <section class="receipt">
+      <h2><span>Ваш чек</span><span id="count">0 товаров</span></h2>
+      <div class="items" id="items"></div>
+      <div class="sum">
+        <div>
+          <div class="lbl">Итого</div>
+          <div class="tot" id="total">0 сом</div>
+          <div class="save" id="save"></div>
+        </div>
+        <button class="pay" id="payBtn" disabled>Оплатить</button>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="cam"><video id="video" autoplay muted playsinline></video><canvas id="overlay" width="320" height="180"></canvas><div class="scanline"></div></div>
+    <div class="hint">
+      <div class="h1" id="hint1">Поднесите QR товара к камере над корзиной</div>
+      <div class="h2" id="hint2">Пик — товар в чеке. Затем положите его в корзину.</div>
+    </div>
+    <div class="ai">
+      <div><b>🧠 ИИ-контроль корзины</b></div>
+      <div id="aiState">Запуск…</div>
+      <div class="bar"><i id="aiBar"></i></div>
+      <div id="aiLast">—</div>
+    </div>
+  </footer>
+</div>
+
+<!-- Оплата -->
+<div class="modal" id="payModal"><div class="card">
+  <div class="row">
+    <div class="qrbox" id="payQR"></div>
+    <div>
+      <h3>Оплата по QR</h3>
+      <div class="muted">К оплате</div>
+      <div class="big-total" id="payTotal"></div>
+      <div class="muted">Отсканируйте QR в приложении своего банка</div>
+      <div class="banks"><span>Mbank</span><span>О!Деньги</span><span>Optima24</span><span>Элкарт</span><span>Bakai24</span></div>
+      <div class="muted"><span class="spin"></span>Ожидаем подтверждение оплаты…</div>
+      <div class="btns">
+        <button class="b green small" id="payOk">✓ Оплата прошла (демо)</button>
+        <button class="b red small" id="payFail">✗ Ошибка оплаты (демо)</button>
+        <button class="b small" id="payCancel">Назад к покупкам</button>
+      </div>
+    </div>
+  </div>
+</div></div>
+
+<!-- Итог: оплачено / ошибка -->
+<div class="modal" id="doneModal"><div class="card" style="min-width:min(760px,92vw)">
+  <div class="result">
+    <div>
+      <div class="icon" id="doneIcon">✅</div>
+    </div>
+    <div style="flex:1">
+      <h3 id="doneTitle">Оплачено!</h3>
+      <div class="muted" id="doneText"></div>
+      <div class="banner" id="doneBanner"></div>
+      <div class="btns" id="doneBtns"></div>
+    </div>
+    <div style="text-align:center">
+      <div class="qrbox" id="receiptQR" style="width:min(40vh,220px)"></div>
+      <div class="muted" style="font-size:12px;margin-top:4px">Чек для охраны</div>
+    </div>
+  </div>
+</div></div>
+
+<!-- Сотрудник: PIN -->
+<div class="modal" id="pinModal"><div class="card" style="text-align:center;min-width:320px">
+  <h3>Вход сотрудника</h3>
+  <div class="muted">Введите PIN</div>
+  <div class="pindots" id="pinDots"><i></i><i></i><i></i><i></i></div>
+  <div class="pinpad" id="pinPad"></div>
+  <div class="btns" style="justify-content:center"><button class="b" id="pinClose">Отмена</button></div>
+</div></div>
+
+<!-- Сотрудник: действия -->
+<div class="modal" id="staffModal"><div class="card" style="min-width:min(560px,92vw)">
+  <h3>👤 Режим сотрудника</h3>
+  <div class="muted" id="staffInfo"></div>
+  <div class="btns" id="staffBtns"></div>
+</div></div>
+
+<!-- Удаление товара -->
+<div class="modal" id="rmModal"><div class="card" style="text-align:center">
+  <h3 id="rmTitle"></h3>
+  <div class="muted">Уберите товар из корзины — ИИ это учтёт.</div>
+  <div class="btns" style="justify-content:center">
+    <button class="b red" id="rmYes">Убрать 1 шт.</button>
+    <button class="b" id="rmNo">Оставить</button>
+  </div>
+</div></div>
+
+<!-- Скрытая демо-панель: 3 тапа по логотипу -->
+<div class="modal" id="demoModal"><div class="card" style="width:min(820px,94vw)">
+  <h3>🎬 Демо-панель</h3>
+  <div class="muted">Страховка для сцены: если камера или сеть подведут, всё можно показать отсюда.</div>
+  <div class="demo-grid" id="demoProducts"></div>
+  <div class="btns">
+    <button class="b" data-demo="fake">🚫 Поддельный QR</button>
+    <button class="b" data-demo="ai">🧠 ИИ: положили без скана</button>
+    <button class="b" data-demo="rebase">📷 Перезапомнить корзину</button>
+    <button class="b" data-demo="cart">🔢 Номер тележки</button>
+    <button class="b" data-demo="reset">🔄 Сброс тележки</button>
+    <button class="b primary" data-demo="close">Закрыть</button>
+  </div>
+  <div class="muted" id="demoInfo" style="margin-top:10px;font-size:12px"></div>
+</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="js/config.js"></script>
+<script src="js/keys.js"></script>
+<script src="data/products.js"></script>
+<script src="data/ads.js"></script>
+<script src="js/common.js"></script>
+<script src="js/lamp.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/ads-engine.js"></script>
+<script src="js/terminal.js"></script>
+</body>
+</html>

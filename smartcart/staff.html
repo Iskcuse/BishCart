@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a0f1c">
+<title>SmartCart — экран охраны</title>
+<link rel="stylesheet" href="css/terminal.css">
+<style>
+  html,body{overflow:auto;user-select:auto}
+  .wrap{max-width:720px;margin:0 auto;padding:14px;display:flex;flex-direction:column;gap:12px}
+  .top{display:flex;align-items:center;gap:10px}
+  .scanbox{position:relative;border-radius:18px;overflow:hidden;background:#000;aspect-ratio:4/3;border:1px solid var(--line)}
+  .scanbox video{width:100%;height:100%;object-fit:cover;display:block}
+  .scanbox .frame{position:absolute;inset:18%;border:3px solid rgba(255,255,255,.8);border-radius:16px}
+  .scanbox .msg{position:absolute;left:0;right:0;bottom:10px;text-align:center;font-weight:600;text-shadow:0 1px 4px #000}
+  .verdict{border-radius:20px;padding:18px;display:none}
+  .verdict.show{display:block;animation:tin .3s}
+  .verdict.G{background:#14532d;border:2px solid var(--green)}
+  .verdict.Y{background:#422006;border:2px solid var(--yellow)}
+  .verdict.R{background:#450a0a;border:2px solid var(--red)}
+  .verdict .v{font-size:34px;font-weight:900;display:flex;align-items:center;gap:12px}
+  .verdict ul{margin:10px 0 0;padding-left:18px}
+  .verdict li{margin:3px 0}
+  .carts{display:grid;gap:8px}
+  .cartrow{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center}
+  .cartrow .n{font-size:22px;font-weight:800}
+  .lampbig{width:22px;height:22px;border-radius:50%;background:#334155}
+  .lampbig.Y{background:var(--yellow);box-shadow:0 0 14px var(--yellow)}
+  .lampbig.G{background:var(--green);box-shadow:0 0 14px var(--green)}
+  .lampbig.R{background:var(--red);box-shadow:0 0 14px var(--red)}
+  h4{margin:6px 0 0;color:var(--muted);font-weight:600}
+</style>
+</head>
+<body>
+<div id="toasts"></div>
+<div class="wrap">
+  <div class="top">
+    <div class="logo">🛡️ Smart<b>Cart</b></div>
+    <div class="store">Экран охраны / сотрудника</div>
+    <div class="spacer"></div>
+    <div class="chip"><span class="dot" id="cloudDot"></span><span id="cloudText"></span></div>
+  </div>
+
+  <div class="scanbox" id="scanbox">
+    <video id="video" autoplay muted playsinline></video>
+    <div class="frame"></div>
+    <div class="msg" id="scanMsg">Нажмите, чтобы включить камеру</div>
+  </div>
+
+  <div class="verdict" id="verdict"></div>
+
+  <h4>Тележки в зале (в реальном времени)</h4>
+  <div class="carts" id="carts"><div class="muted">Пока нет данных. Нужен Firebase (см. README) — или откройте терминал в соседней вкладке этого же браузера.</div></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="js/config.js"></script>
+<script src="js/keys.js"></script>
+<script src="data/products.js"></script>
+<script src="js/common.js"></script>
+<script>
+(function () {
+  const SC = window.SC, $ = SC.$;
+  const cloud = new SC.Cloud();
+  $("#cloudDot").className = "dot " + (cloud.mode === "firebase" ? "on" : "");
+  $("#cloudText").textContent = cloud.mode === "firebase" ? "Связь с тележками" : "Локально";
+  const T = { O: "Покупка идёт", Y: "Нужна проверка", G: "Оплачено", R: "Нужен сотрудник" };
+
+  function toast(text, kind = "", ms = 2500) {
+    const t = document.createElement("div"); t.className = "toast " + kind; t.innerHTML = text;
+    $("#toasts").appendChild(t); setTimeout(() => t.remove(), ms);
+  }
+
+  // ---- проверка чека с тележки ----
+  let scanner = null;
+  $("#scanbox").onclick = async () => {
+    if (scanner) return;
+    SC.unlockAudio();
+    try {
+      scanner = new SC.Scanner($("#video"), onCode, { facing: "environment", cooldownMs: 4000 });
+      await scanner.start();
+      $("#scanMsg").textContent = "Наведите на QR-чек на экране тележки";
+    } catch (e) { $("#scanMsg").textContent = "Камера недоступна: " + e.message; scanner = null; }
+  };
+
+  async function onCode(text) {
+    const r = SC.decodeReceipt(text);
+    if (!r) {
+      const p = await SC.parseProductQR(text);
+      SC.beep("bad");
+      return toast(p.ok ? "Это QR товара, а не чек тележки" : "Неизвестный QR", "warn");
+    }
+    showVerdict(r);
+  }
+
+  function showVerdict(r) {
+    const st = r.pay !== "paid" ? "R" : r.a18 || r.ai ? "Y" : "G";
+    SC.beep(st === "G" ? "pay" : st === "Y" ? "warn" : "bad");
+    const icon = { G: "✅", Y: "🟡", R: "⛔" }[st];
+    const head = { G: "Оплачено — пропустить", Y: "Оплачено — нужна проверка", R: "НЕ оплачено" }[st];
+    const notes = [];
+    if (r.a18) notes.push("🔞 Есть товар 18+ — проверьте документ");
+    if (r.a18c) notes.push("🔞 Возраст уже подтверждён");
+    if (r.ai) notes.push(`🧠 ИИ заметил изменение корзины без скана (${r.ai}) — быстро сверьте товары`);
+    const time = new Date(r.ts).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+    $("#verdict").className = "verdict show " + st;
+    $("#verdict").innerHTML = `
+      <div class="v">${icon} ${head}</div>
+      <div style="margin-top:6px">Тележка №${SC.esc(r.c)} · ${r.n} тов. · <b>${SC.fmt(r.t)}</b> · ${time}</div>
+      ${notes.length ? `<div class="banner ${st}">${notes.join("<br>")}</div>` : ""}
+      <ul>${r.i.map(([n, q, s, a]) => `<li>${a ? "🔞 " : ""}${SC.esc(n)} × ${q} — ${SC.fmt(s)}</li>`).join("")}</ul>
+      <div class="btns">
+        ${r.a18 ? `<button class="b green" data-cmd="confirm18" data-cart="${SC.esc(r.c)}">🔞 Возраст подтверждён</button>` : ""}
+        ${r.ai ? `<button class="b green" data-cmd="clearAI" data-cart="${SC.esc(r.c)}">🧠 Корзина проверена</button>` : ""}
+      </div>
+      ${(r.a18 || r.ai) && cloud.mode !== "firebase" ? '<div class="muted" style="font-size:12px;margin-top:6px">Без облака подтвердите на самой тележке: «Сотрудник» → PIN.</div>' : ""}`;
+    $("#verdict").scrollIntoView({ behavior: "smooth" });
+  }
+
+  document.body.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-cmd]"); if (!b) return;
+    cloud.sendCommand(b.dataset.cart, { type: b.dataset.cmd });
+    SC.beep("ok");
+    toast("Команда отправлена на тележку №" + b.dataset.cart, "good");
+    b.disabled = true; b.textContent = "✓ Отправлено";
+  });
+
+  // ---- живой список тележек ----
+  const carts = {};
+  cloud.onCarts((data, partial) => {
+    if (!partial) Object.keys(carts).forEach((k) => delete carts[k]);
+    Object.assign(carts, data);
+    renderCarts();
+  });
+  function renderCarts() {
+    const list = Object.values(carts).filter((c) => c && Date.now() - c.updated < 3 * 3600e3).sort((a, b) => ({ R: 0, Y: 1, G: 2, O: 3 }[a.status] - { R: 0, Y: 1, G: 2, O: 3 }[b.status]));
+    if (!list.length) return;
+    $("#carts").innerHTML = list.map((c) => `
+      <div class="cartrow">
+        <div class="lampbig ${c.status}"></div>
+        <div><div class="n">№${SC.esc(c.cartId)} <span class="muted" style="font-size:14px;font-weight:500">${T[c.status]}</span></div>
+          <div class="muted" style="font-size:13px">${c.count} тов. · ${SC.fmt(c.total)}${c.age18Pending ? " · 🔞 18+" : ""}${c.aiOpen ? " · 🧠 сигнал ИИ" : ""}${c.payment === "pending" ? " · оплачивает…" : ""}</div></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
+          ${c.age18Pending ? `<button class="b small green" data-cmd="confirm18" data-cart="${SC.esc(c.cartId)}">🔞 OK</button>` : ""}
+          ${c.aiOpen ? `<button class="b small green" data-cmd="clearAI" data-cart="${SC.esc(c.cartId)}">🧠 OK</button>` : ""}
+          ${c.payment === "failed" ? `<button class="b small primary" data-cmd="markPaid" data-cart="${SC.esc(c.cartId)}">💵 Оплачено</button>` : ""}
+          ${c.payment === "paid" ? `<button class="b small" data-cmd="reset" data-cart="${SC.esc(c.cartId)}">🔄 Сброс</button>` : ""}
+        </div>
+      </div>`).join("");
+  }
+  setInterval(renderCarts, 10000);
+})();
+</script>
+</body>
+</html>
