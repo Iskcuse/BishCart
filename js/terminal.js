@@ -435,7 +435,7 @@
     S.payment = "pending";
     const sum = due();
     $("#payTotal").textContent = SC.fmt(sum) + (S.paidSum ? " (доплата)" : "");
-    $("#payQR").innerHTML = SC.qrSvg(`SMARTCART-PAY|store=globus|cart=${cartId}|sum=${sum}|order=${S.session}`);
+    $("#payQR").innerHTML = SC.qrSvg(`BISHCART-PAY|store=globus|cart=${cartId}|sum=${sum}|order=${S.session}`);
     openModal("payModal");
     cloud.event({ type: "pay_start", cartId, total: sum, session: S.session });
     render();

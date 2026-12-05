@@ -1,6 +1,6 @@
 {
-  "name": "SmartCart — терминал тележки",
-  "short_name": "SmartCart",
+  "name": "BishCart — терминал тележки",
+  "short_name": "BishCart",
   "start_url": "./index.html",
   "display": "fullscreen",
   "orientation": "landscape",

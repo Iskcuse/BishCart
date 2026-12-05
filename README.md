@@ -1,10 +1,10 @@
-# 🛒 SmartCart — насадка самообслуживания на обычную тележку
+# 🛒 BishCart — насадка самообслуживания на обычную тележку
 
 **Physical AI Hackathon · Бишкек · 5–6 декабря**
 
 Терминал крепится к ручке уже существующей тележки. Покупатель сканирует QR товаров над корзиной, видит чек и персональные акции, оплачивает по QR прямо на ходу и выходит без очереди. ИИ на телефоне следит за каждым действием с корзиной, сверяет корзину с чеком и сам решает, кого проверять на выходе. GPS-геозона не даёт увезти тележку дальше парковки.
 
-> **КСО проверяет всех в конце. SmartCart проверяет каждое действие по пути — и поэтому в конце не проверяет почти никого.**
+> **КСО проверяет всех в конце. BishCart проверяет каждое действие по пути — и поэтому в конце не проверяет почти никого.**
 > Ответы на вопросы менторов и что изменилось: [`docs/MENTOR_ANSWERS.md`](docs/MENTOR_ANSWERS.md).
 
 | Лампа | Значение |
@@ -43,21 +43,21 @@ docs/MENTOR_ANSWERS.md  ответы на 5 вопросов менторов: �
 
 ## 1. Залить на GitHub и включить сайт (10 минут)
 
-1. На github.com создайте пустой репозиторий `smartcart` (без README).
-2. Распакуйте архив, откройте папку `smartcart` в IntelliJ IDEA (**File → Open**).
+1. На github.com создайте пустой репозиторий `bishcart` (без README).
+2. Распакуйте архив, откройте папку `bishcart` в IntelliJ IDEA (**File → Open**).
 3. В терминале IDEA (вкладка **Terminal** внизу):
 
 ```bash
 git init
 git add .
-git commit -m "SmartCart: терминал тележки, ИИ-контроль корзины, лампа ESP32"
+git commit -m "BishCart: терминал тележки, ИИ-контроль корзины, лампа ESP32"
 git branch -M main
-git remote add origin https://github.com/ВАШ_НИК/smartcart.git
+git remote add origin https://github.com/ВАШ_НИК/bishcart.git
 git push -u origin main
 ```
 
 4. На GitHub: **Settings → Pages → Build and deployment → Source: Deploy from a branch → Branch: `main` / `(root)` → Save**.
-5. Через 1–2 минуты сайт доступен по адресу `https://ВАШ_НИК.github.io/smartcart/`.
+5. Через 1–2 минуты сайт доступен по адресу `https://ВАШ_НИК.github.io/bishcart/`.
 
 Дальше после каждого изменения:
 
@@ -77,14 +77,14 @@ git push
 
 1. Обновите **Chrome** в Play Market.
 2. Включите на телефоне **Bluetooth** и **Местоположение** (Android требует его для поиска Bluetooth-устройств).
-3. Откройте `https://ВАШ_НИК.github.io/smartcart/` в Chrome.
+3. Откройте `https://ВАШ_НИК.github.io/bishcart/` в Chrome.
 4. Меню ⋮ → **Добавить на главный экран** — терминал будет открываться на весь экран как приложение.
 5. Поверните телефон горизонтально, нажмите **«Начать покупки»**, разрешите камеру.
-6. Нажмите **«Лампа: подключить»** → выберите `SmartCart-Lamp-7`.
+6. Нажмите **«Лампа: подключить»** → выберите `BishCart-Lamp-7`.
 
-Номер тележки задаётся в адресе: `.../smartcart/?cart=12` (или в демо-панели).
+Номер тележки задаётся в адресе: `.../bishcart/?cart=12` (или в демо-панели).
 
-**Скрытая демо-панель:** 3 быстрых тапа по логотипу «SmartCart». Там можно добавить любой товар, показать поддельный QR, вызвать сигнал ИИ, сбросить тележку — страховка на случай, если на сцене подведёт камера.
+**Скрытая демо-панель:** 3 быстрых тапа по логотипу «BishCart». Там можно добавить любой товар, показать поддельный QR, вызвать сигнал ИИ, сбросить тележку — страховка на случай, если на сцене подведёт камера.
 
 **PIN сотрудника:** `1234` (меняется в `js/config.js`).
 
@@ -112,7 +112,7 @@ git push
 1. **File → Preferences → Additional boards manager URLs**:
    `https://espressif.github.io/arduino-esp32/package_esp32_index.json`
 2. **Tools → Board → Boards Manager** → найдите **esp32 by Espressif** → Install.
-3. Откройте `firmware/smartcart_lamp/smartcart_lamp.ino`.
+3. Откройте `firmware/bishcart_lamp/bishcart_lamp.ino`.
 4. **Tools → Board → ESP32 Dev Module**, **Tools → Port** → порт платы.
    Если порта нет (Windows) — установите драйвер **CH340** (чип на вашей плате).
 5. **Upload** (→). Если зависло на `Connecting....` — зажмите кнопку **BOOT** на плате на 2 секунды.
@@ -124,7 +124,7 @@ git push
 
 ## 4. Печать QR товаров
 
-1. Откройте на ноутбуке `https://ВАШ_НИК.github.io/smartcart/qr-generator.html`.
+1. Откройте на ноутбуке `https://ВАШ_НИК.github.io/bishcart/qr-generator.html`.
 2. Ctrl+P → масштаб 100% → печать. Размер QR — 5 см (можно 4 или 6).
 3. Наклейте на товары. Весовые этикетки («с весов») — на пакеты с фруктами.
 4. **Поддельный QR** (вино за 1 сом) — для демонстрации защиты.
@@ -139,9 +139,9 @@ git push
 
 Без Firebase всё тоже работает: тележка и охрана общаются через QR-чек, а панель магазина показывает демо-поток. С Firebase панель видит **настоящую** тележку, а охрана может подтвердить 18+ со своего телефона.
 
-1. https://console.firebase.google.com → **Добавить проект** → имя `smartcart-demo` → Analytics можно выключить.
+1. https://console.firebase.google.com → **Добавить проект** → имя `bishcart-demo` → Analytics можно выключить.
 2. Слева **Build → Realtime Database → Create database** → регион `europe-west1` → **Start in test mode**.
-3. **⚙ Project settings → General → Your apps → значок `</>` (Web)** → имя `smartcart` → Register.
+3. **⚙ Project settings → General → Your apps → значок `</>` (Web)** → имя `bishcart` → Register.
 4. Скопируйте объект `firebaseConfig` в `js/config.js` вместо `firebase: null`. Убедитесь, что там есть `databaseURL` (если нет — скопируйте адрес со страницы Realtime Database).
 5. `git add . && git commit -m "firebase" && git push`.
 

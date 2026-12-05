@@ -1,5 +1,5 @@
 /*
-  SmartCart — лампа статуса + охрана насадки (ESP32 DevKit, Bluetooth LE)
+  BishCart — лампа статуса + охрана насадки (ESP32 DevKit, Bluetooth LE)
 
   Телефон-терминал по Bluetooth присылает одну букву:
     'O' — не горит (покупка идёт, всё нормально)
@@ -47,7 +47,7 @@
 #define SERVICE_UUID "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
 #define CHAR_UUID    "6e400002-b5a3-f393-e0a9-e50e24dcca9e"   // телефон → насадка
 #define NOTIFY_UUID  "6e400003-b5a3-f393-e0a9-e50e24dcca9e"   // насадка → телефон
-#define DEVICE_NAME  "SmartCart-Lamp-7"   // номер тележки — для красоты
+#define DEVICE_NAME  "BishCart-Lamp-7"   // номер тележки — для красоты
 
 volatile char state = 'O';
 volatile bool flashScan = false;
@@ -149,7 +149,7 @@ void setup() {
   adv->addServiceUUID(SERVICE_UUID);
   adv->setScanResponse(true);
   BLEDevice::startAdvertising();
-  Serial.println("SmartCart-лампа готова. Ждём телефон по Bluetooth…");
+  Serial.println("BishCart-лампа готова. Ждём телефон по Bluetooth…");
 }
 
 void loop() {

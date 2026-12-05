@@ -1,4 +1,4 @@
-// Настройки SmartCart. Всё, что можно менять без программирования, — здесь.
+// Настройки BishCart. Всё, что можно менять без программирования, — здесь.
 window.SC_CONFIG = {
   storeName: "Глобус · демо",
 
@@ -46,7 +46,7 @@ window.SC_CONFIG = {
 
   // Bluetooth-лампа на ESP32 (UUID должны совпадать с прошивкой)
   lamp: {
-    namePrefix: "SmartCart",
+    namePrefix: "BishCart",
     service: "6e400001-b5a3-f393-e0a9-e50e24dcca9e",
     characteristic: "6e400002-b5a3-f393-e0a9-e50e24dcca9e",
     notify: "6e400003-b5a3-f393-e0a9-e50e24dcca9e"   // насадка → телефон: датчик вскрытия крепления
@@ -58,9 +58,9 @@ window.SC_CONFIG = {
   /* пример:
   firebase: {
     apiKey: "AIza...",
-    authDomain: "smartcart-demo.firebaseapp.com",
-    databaseURL: "https://smartcart-demo-default-rtdb.europe-west1.firebasedatabase.app",
-    projectId: "smartcart-demo",
+    authDomain: "bishcart-demo.firebaseapp.com",
+    databaseURL: "https://bishcart-demo-default-rtdb.europe-west1.firebasedatabase.app",
+    projectId: "bishcart-demo",
     appId: "1:...:web:..."
   }
   */

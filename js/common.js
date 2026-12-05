@@ -1,4 +1,4 @@
-// Общие функции SmartCart: подпись QR, сканер камеры, звук, облако.
+// Общие функции BishCart: подпись QR, сканер камеры, звук, облако.
 (function () {
   const SC = (window.SC = window.SC || {});
 
@@ -8,6 +8,15 @@
   SC.esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   SC.uid = () => Math.random().toString(36).slice(2, 8).toUpperCase();
   SC.product = (id) => (window.SC_PRODUCTS || []).find((p) => p.id === id);
+
+
+  // ---------- режим правки макета: ?edit=1 — любой текст на экране можно поменять кликом ----------
+  if (/[?&]edit=1/.test(location.search)) {
+    const on = () => {
+      document.designMode = "on";
+    };
+    document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", on) : on();
+  }
 
   // ---------- base64url ----------
   const enc = new TextEncoder(), dec = new TextDecoder();
@@ -179,7 +188,7 @@
         } catch (e) { console.warn("Firebase не поднялся, работаем локально", e); }
       }
       if (this.mode === "local") {
-        this.bc = "BroadcastChannel" in window ? new BroadcastChannel("smartcart") : null;
+        this.bc = "BroadcastChannel" in window ? new BroadcastChannel("bishcart") : null;
         this.handlers = { carts: [], events: [], cmd: [] };
         if (this.bc) this.bc.onmessage = (m) => this._local(m.data);
       }

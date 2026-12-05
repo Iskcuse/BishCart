@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SmartCart — 3D-модель серийной насадки</title>
+<title>BishCart — 3D-модель серийной насадки</title>
 <style>
   html,body{margin:0;height:100%;background:#0a0f1c;color:#eef2ff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
   canvas{display:block}
@@ -30,7 +30,7 @@
 </head>
 <body>
 <div class="ui">
-  <div class="title">Smart<b>Cart</b> · серийная насадка</div>
+  <div class="title">Bish<b>Cart</b> · серийная насадка</div>
   <div class="sub">Крепится на ручку любой существующей тележки. Антивандальный корпус, замок под спецключ, зарядка «паровозиком».</div>
   <div class="lbl">Вид</div>
   <div class="group" id="views">
@@ -59,7 +59,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
 const INFO = {
-  device: `<h4>Насадка SmartCart</h4>Экран 8" под наклоном к покупателю, задняя камера смотрит в корзину (ИИ-контроль), сверху — лампа статуса для охраны.<ul><li>Корпус: ударопрочный пластик, IP54</li><li>Хомут на ручку + замок под спецключ</li><li>Ориентир себестоимости: ~$60–80 в серии</li></ul>`,
+  device: `<h4>Насадка BishCart</h4>Экран 8" под наклоном к покупателю, задняя камера смотрит в корзину (ИИ-контроль), сверху — лампа статуса для охраны.<ul><li>Корпус: ударопрочный пластик, IP54</li><li>Хомут на ручку + замок под спецключ</li><li>Ориентир себестоимости: ~$60–80 в серии</li></ul>`,
   cart: `<h4>Ставится на обычную тележку</h4>Магазину не нужно покупать новые тележки: хомут подходит под стандартные ручки Ø 25–35 мм. Установка — 2 минуты.`,
   train: `<h4>Зарядка «паровозиком»</h4>Тележки и так стоят в ряд. При парковке выдвигается контактная штанга и касается площадки насадки впереди — питание идёт по цепочке от одной розетки у начала ряда.<ul><li>Нет кабелей и ручной зарядки</li><li>Тележка на месте = тележка заряжается</li></ul>`,
   explode: `<h4>Из чего состоит</h4><ul><li>Сенсорный экран 8" (защитное стекло)</li><li>Плата Android (камера, Wi-Fi, Bluetooth, NFC)</li><li>Аккумулятор на смену + контроллер заряда</li><li>Лампа статуса RGB</li><li>Задняя крышка с камерой «в корзину»</li><li>Хомут с замком и контактами зарядки</li></ul>`
@@ -113,7 +113,7 @@ function screenTexture() {
   const c = document.createElement("canvas"); c.width = 1024; c.height = 576;
   const g = c.getContext("2d");
   g.fillStyle = "#0a0f1c"; g.fillRect(0, 0, 1024, 576);
-  g.fillStyle = "#eef2ff"; g.font = "bold 30px system-ui"; g.fillText("🛒 SmartCart", 24, 46);
+  g.fillStyle = "#eef2ff"; g.font = "bold 30px system-ui"; g.fillText("🛒 BishCart", 24, 46);
   g.fillStyle = "#94a3c4"; g.font = "20px system-ui"; g.fillText("Тележка №7", 830, 44);
   const grd = g.createLinearGradient(0, 70, 0, 470); grd.addColorStop(0, "#f59e0b"); grd.addColorStop(1, "#b45309");
   g.fillStyle = grd; roundRect(g, 20, 70, 520, 400, 26); g.fill();
